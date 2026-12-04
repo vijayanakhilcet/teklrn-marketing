@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 
 const GATEWAY_URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
 
@@ -8,7 +8,29 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const messages = body.messages || [{ role: "user", content: body.message }];
+    const lastMessage = messages[messages.length - 1]?.content || "";
 
+    // Detect image generation request
+    const imageMatch = lastMessage.match(
+      /(?:generate|create|draw|make|produce)\s+(?:an?\s+)?(?:image|picture|photo|illustration|art)\s+(?:of\s+)?(.+)/i
+    );
+
+    if (imageMatch) {
+      const prompt = imageMatch[1].trim();
+      const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&nologo=true`;
+      return new Response(
+        JSON.stringify({
+          type: "image",
+          url: imageUrl,
+          prompt: prompt,
+        }),
+        {
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    // Regular chat
     const res = await fetch(GATEWAY_URL, {
       method: "POST",
       headers: {
@@ -30,7 +52,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Stream the response back
     return new Response(res.body, {
       headers: {
         "Content-Type": "text/event-stream",

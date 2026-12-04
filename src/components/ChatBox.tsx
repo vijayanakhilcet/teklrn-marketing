@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
-type Message = { role: "user" | "assistant"; content: string };
+type Message = { role: "user" | "assistant"; content: string; image?: string };
 
 export default function ChatBox() {
   const [open, setOpen] = useState(false);
@@ -47,6 +49,25 @@ export default function ChatBox() {
           ...prev,
           { role: "assistant", content: err.error || "Something went wrong." },
         ]);
+        setLoading(false);
+        return;
+      }
+
+      // Check if response is JSON (image generation) vs SSE stream
+      const contentType = res.headers.get("content-type") || "";
+      if (contentType.includes("application/json")) {
+        const data = await res.json();
+        if (data.type === "image") {
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: `Generated image: ${data.prompt}`, image: data.url },
+          ]);
+        } else {
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: data.error || "Something went wrong." },
+          ]);
+        }
         setLoading(false);
         return;
       }
@@ -141,25 +162,72 @@ export default function ChatBox() {
 
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-6 space-y-4 min-h-[200px] bg-gray-50">
-            {messages.length === 0 && (
-              <p className="text-gray-500 text-center text-sm mt-8">
-                Ask anything to Teklrn AI...
-              </p>
-            )}
+              {messages.length === 0 && (
+                <p className="text-gray-500 text-center text-sm mt-8">
+                  Ask anything to Teklrn AI... (try &quot;generate an image of a sunset&quot;)
+                </p>
+              )}
             {messages.map((m, i) => (
               <div
                 key={i}
                 className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
               >
-                <div
-                  className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm leading-relaxed ${
-                    m.role === "user"
-                      ? "bg-brand-blue text-white"
-                      : "bg-white text-gray-800 border border-gray-200"
-                  }`}
-                >
-                  {m.content || (loading && i === messages.length - 1 ? "..." : "")}
-                </div>
+                  <div
+                    className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm leading-relaxed ${
+                      m.role === "user"
+                        ? "bg-brand-blue text-white"
+                        : "bg-white text-gray-800 border border-gray-200"
+                    }`}
+                  >
+                    {m.image && (
+                      <img
+                        src={m.image}
+                        alt={m.content}
+                        className="mb-2 rounded-lg max-w-full h-auto"
+                        loading="lazy"
+                      />
+                    )}
+                    {m.content ? (
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                          ul: ({ children }) => <ul className="list-disc ml-4 mb-2 space-y-1">{children}</ul>,
+                          ol: ({ children }) => <ol className="list-decimal ml-4 mb-2 space-y-1">{children}</ol>,
+                          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+                          h1: ({ children }) => <h1 className="text-lg font-bold mb-2">{children}</h1>,
+                          h2: ({ children }) => <h2 className="text-base font-bold mb-2">{children}</h2>,
+                          h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,
+                          code: ({ children, className }) => {
+                            const isBlock = className?.includes("language-");
+                            return isBlock ? (
+                              <pre className="bg-gray-900 text-gray-100 rounded-lg p-3 mb-2 overflow-x-auto text-xs">
+                                <code>{children}</code>
+                              </pre>
+                            ) : (
+                              <code className="bg-gray-200 text-gray-800 px-1 py-0.5 rounded text-xs">{children}</code>
+                            );
+                          },
+                          a: ({ href, children }) => (
+                            <a href={href} target="_blank" rel="noopener noreferrer" className="text-brand-blue hover:underline">
+                              {children}
+                            </a>
+                          ),
+                          strong: ({ children }) => <strong className="font-bold">{children}</strong>,
+                          em: ({ children }) => <em className="italic">{children}</em>,
+                          blockquote: ({ children }) => (
+                            <blockquote className="border-l-2 border-gray-300 pl-3 italic text-gray-600 mb-2">
+                              {children}
+                            </blockquote>
+                          ),
+                        }}
+                      >
+                        {m.content}
+                      </ReactMarkdown>
+                    ) : (
+                      loading && i === messages.length - 1 ? "..." : ""
+                    )}
+                  </div>
               </div>
             ))}
             <div ref={messagesEndRef} />
