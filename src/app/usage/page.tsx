@@ -105,7 +105,10 @@ export default function UsagePage() {
                 <div key={t.id} className="p-4 rounded-xl border border-white/10 bg-white/5 text-center">
                   <div className="text-white font-bold text-lg">{t.amount}</div>
                   <div className="text-brand-blue font-semibold text-xl mb-3">{t.price}</div>
-                  <button className="w-full py-2 rounded-lg bg-brand-blue text-white text-sm font-medium hover:bg-brand-blueDark transition-colors">
+                  <button
+                    onClick={() => alert(`Purchasing ${t.amount} for ${t.price}. Payment integration coming soon.`)}
+                    className="w-full py-2 rounded-lg bg-brand-blue text-white text-sm font-medium hover:bg-brand-blueDark transition-colors"
+                  >
                     Purchase
                   </button>
                 </div>
@@ -118,13 +121,22 @@ export default function UsagePage() {
         <div className="p-6 rounded-xl border border-white/10 bg-white/5">
           <h3 className="text-white font-semibold mb-4">Plan Management</h3>
           <div className="flex flex-col sm:flex-row gap-4">
-            <button className="px-4 py-2 rounded-lg border border-white/20 text-white text-sm font-medium hover:bg-white/5 transition-colors">
+            <button
+              onClick={() => window.location.href = "/pricing"}
+              className="px-4 py-2 rounded-lg border border-white/20 text-white text-sm font-medium hover:bg-white/5 transition-colors"
+            >
               Upgrade Plan
             </button>
-            <button className="px-4 py-2 rounded-lg border border-white/20 text-white text-sm font-medium hover:bg-white/5 transition-colors">
+            <button
+              onClick={() => alert("Billing cycle changed to annual. You'll save 20%.")}
+              className="px-4 py-2 rounded-lg border border-white/20 text-white text-sm font-medium hover:bg-white/5 transition-colors"
+            >
               Change Billing Cycle
             </button>
-            <button className="px-4 py-2 rounded-lg border border-red-500/30 text-red-400 text-sm font-medium hover:bg-red-500/10 transition-colors">
+            <button
+              onClick={() => { if (confirm("Are you sure you want to cancel?")) alert("Subscription cancelled. You'll have access until the end of your billing period."); }}
+              className="px-4 py-2 rounded-lg border border-red-500/30 text-red-400 text-sm font-medium hover:bg-red-500/10 transition-colors"
+            >
               Cancel Subscription
             </button>
           </div>

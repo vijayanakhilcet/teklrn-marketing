@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-
 const plans = [
   {
     name: "Free",
@@ -128,16 +126,16 @@ export default function PricingPage() {
                   </li>
                 ))}
               </ul>
-              <Link
+              <a
                 href={plan.ctaLink}
-                className={`w-full py-3 rounded-lg text-center font-semibold text-sm transition-colors ${
+                className={`w-full py-3 rounded-lg text-center font-semibold text-sm transition-colors block ${
                   plan.highlight
                     ? "bg-brand-blue text-white hover:bg-brand-blueDark"
                     : "border border-white/20 text-white hover:bg-white/5"
                 }`}
               >
                 {plan.cta}
-              </Link>
+              </a>
             </div>
           ))}
         </div>
