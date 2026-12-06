@@ -69,7 +69,7 @@ export default function Navbar() {
               GitHub
             </a>
             <a
-              href="https://teklrn.ai/cli/install"
+              href="/billing?plan=free"
               className="px-5 py-2.5 rounded-full bg-brand-blue text-white font-semibold text-sm hover:bg-brand-blueDark transition-colors"
             >
               Get Started
@@ -138,7 +138,7 @@ export default function Navbar() {
               GitHub
             </a>
             <a
-              href="https://teklrn.ai/cli/install"
+              href="/billing?plan=free"
               className="block px-4 py-2.5 rounded-full bg-brand-blue text-white text-center font-semibold text-sm hover:bg-brand-blueDark transition-colors"
             >
               Get Started

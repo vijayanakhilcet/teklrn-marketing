@@ -27,7 +27,7 @@ export default function Pricing() {
               <li>Open source agents &amp; skills</li>
             </ul>
             <a
-              href="https://teklrn.ai/cli/install"
+              href="/billing?plan=free"
               className="w-full py-3 rounded-lg border border-white/20 text-white text-sm font-medium hover:bg-white/5 transition-colors"
             >
               Get Started
@@ -52,9 +52,7 @@ export default function Pricing() {
               <li>Autonomous mode for CI/CD</li>
             </ul>
             <a
-              href="https://app.kilo.ai/cloud"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="/billing?plan=pro"
               className="w-full py-3 rounded-lg bg-brand-blue text-black text-center text-sm font-semibold hover:bg-brand-blueDark transition-colors"
             >
               Start Billing
@@ -73,7 +71,7 @@ export default function Pricing() {
               <li>Dedicated support</li>
             </ul>
             <a
-              href="mailto:sales@teklrn.ai"
+              href="/billing?plan=enterprise"
               className="w-full py-3 rounded-lg border border-white/20 text-white text-sm font-medium hover:bg-white/5 transition-colors"
             >
               Contact Sales

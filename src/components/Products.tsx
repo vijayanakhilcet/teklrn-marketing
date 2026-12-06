@@ -22,14 +22,14 @@ const products = [
     desc:
       "Headless AI coding agent for the terminal. `teklrn` in any project directory to start, plus `kilo run --auto` for CI/CD.",
     badge: "npm · Homebrew · AUR",
-    link: "https://teklrn.ai/cli",
+    link: "/billing?plan=free",
     icon: "🖥️",
   },
   {
     name: "Cloud Agent",
     desc: "Run Teklrn from the web — no local machine needed.",
     badge: "app.kilo.ai",
-    link: "https://app.kilo.ai/cloud",
+    link: "/billing?plan=pro",
     icon: "☁️",
   },
 ];

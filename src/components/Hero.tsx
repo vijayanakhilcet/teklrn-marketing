@@ -21,7 +21,7 @@ export default function Hero() {
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
               <a
-                href="https://teklrn.ai/cli/install"
+                href="/billing?plan=free"
                 className="px-8 py-4 rounded-full bg-brand-blue text-white font-semibold text-base hover:bg-brand-blueDark transition-colors shadow-[0_0_20px_rgba(59,130,246,0.35)]"
               >
                 Get Started →
