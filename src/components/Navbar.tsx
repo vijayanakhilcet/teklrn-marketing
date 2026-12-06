@@ -43,11 +43,11 @@ export default function Navbar() {
             <Link href="#features" className="hover:text-white transition-colors">
               Features
             </Link>
-            <Link href="#agents" className="hover:text-white transition-colors">
-              Agents
-            </Link>
-            <Link href="#pricing" className="hover:text-white transition-colors">
+            <Link href="/pricing" className="hover:text-white transition-colors">
               Pricing
+            </Link>
+            <Link href="/usage" className="hover:text-white transition-colors">
+              Usage
             </Link>
             <a
               href="https://teklrn.ai/docs"
