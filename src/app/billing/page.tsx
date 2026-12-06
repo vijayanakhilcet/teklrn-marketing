@@ -4,8 +4,11 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 const plans: Record<string, { name: string; price: string; tokens: string }> = {
+  free: { name: "Free", price: "$0/month", tokens: "100K tokens/mo" },
   pro: { name: "Pro", price: "$10/month", tokens: "2M tokens/mo" },
   team: { name: "Team", price: "$19/user/month", tokens: "5M tokens/user/mo" },
+  enterprise: { name: "Enterprise", price: "Custom", tokens: "Unlimited tokens" },
+  tokens: { name: "Token Pack", price: "Pay-as-you-go", tokens: "Additional tokens" },
 };
 
 import { Suspense } from "react";

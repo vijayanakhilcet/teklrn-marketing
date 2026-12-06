@@ -15,7 +15,7 @@ const plans = [
       "No credit card required",
     ],
     cta: "Get Started",
-    ctaLink: "https://teklrn.ai/cli/install",
+    ctaLink: "/billing?plan=free",
     highlight: false,
   },
   {
@@ -72,7 +72,7 @@ const plans = [
       "On-premise option",
     ],
     cta: "Contact Sales",
-    ctaLink: "mailto:sales@teklrn.ai",
+    ctaLink: "/billing?plan=enterprise",
     highlight: false,
   },
 ];
@@ -155,6 +155,12 @@ export default function PricingPage() {
               <div key={t.amount} className="p-4 rounded-xl border border-white/10 bg-white/5">
                 <div className="text-white font-bold text-lg">{t.amount}</div>
                 <div className="text-brand-blue font-semibold">{t.price}</div>
+                <a
+                  href={`/billing?plan=tokens&amount=${t.amount}`}
+                  className="mt-3 block w-full py-2 rounded-lg bg-brand-blue text-white text-sm font-medium hover:bg-brand-blueDark transition-colors text-center"
+                >
+                  Buy
+                </a>
               </div>
             ))}
           </div>
