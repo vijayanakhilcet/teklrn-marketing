@@ -104,7 +104,7 @@ async function pullHN(): Promise<Item[]> {
         topic: "Tech",
         outlet: "HN",
         date: (it.time as number) * 1000,
-        videoEmbed: videoForTopic("Tech", it.title ?? ""),
+videoEmbed: videoForTopic("Tech"),
       }));
   } catch {
     return [];
