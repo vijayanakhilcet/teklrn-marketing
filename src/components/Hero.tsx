@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 const SHOT = "/teklrn.webp";
 
 export default function Hero() {
@@ -26,8 +28,14 @@ export default function Hero() {
               >
                 Get Started →
               </a>
+              <Link
+                href="/social"
+                className="px-8 py-4 rounded-full border border-white/20 bg-white/5 text-white font-semibold text-base hover:bg-white/10 hover:border-white/30 transition-colors"
+              >
+                Teklrn Social
+              </Link>
               <a
-                href="https://teklrn.ai/docs"
+                href="https://teklrn.com/docs"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-8 py-4 rounded-full border border-white/20 bg-white/5 text-white font-semibold text-base hover:bg-white/10 hover:border-white/30 transition-colors"

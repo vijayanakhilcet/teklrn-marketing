@@ -50,7 +50,7 @@ export default function Navbar() {
               Usage
             </Link>
             <a
-              href="https://teklrn.ai/docs"
+              href="https://teklrn.com/docs"
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-white transition-colors"
@@ -60,6 +60,21 @@ export default function Navbar() {
           </div>
 
           <div className="flex items-center gap-4">
+            <Link
+              href="/social"
+              className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 text-white text-sm font-medium transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24h-6.66l-5.214-6.817-5.966 6.817H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231Zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644Z" />
+              </svg>
+              Social
+            </Link>
             <a
               href="https://github.com/Teklrn-Org/kilocode"
               target="_blank"
@@ -128,6 +143,13 @@ export default function Navbar() {
               className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-white/5 hover:text-white transition-colors"
             >
               Pricing
+            </Link>
+            <Link
+              href="/social"
+              onClick={() => setMobileOpen(false)}
+              className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-white/5 hover:text-white transition-colors"
+            >
+              Teklrn Social
             </Link>
             <a
               href="https://github.com/Teklrn-Org/kilocode"

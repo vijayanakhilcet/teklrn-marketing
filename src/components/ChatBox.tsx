@@ -116,42 +116,36 @@ export default function ChatBox() {
     }
   }
 
+  const font = { fontFamily: '"Google Sans", "Google Sans Text", Roboto, "Helvetica Neue", Arial, sans-serif' } as const;
+
   return (
-    <>
+    <div style={font}>
       {/* Floating button */}
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-[9999] flex items-center gap-3 rounded-full bg-white text-gray-900 shadow-lg hover:bg-gray-100 transition-colors cursor-pointer border border-gray-200 px-4 py-2"
+        className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2 rounded-full bg-white text-gray-700 shadow-[0_2px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.18)] hover:bg-gray-50 transition-all cursor-pointer border border-gray-200 px-4 py-3"
         aria-label="Open chat"
       >
-        <img
-          src="/2.2.png"
-          alt="Chat"
-          className="w-8 h-8 object-contain"
-        />
-        <span className="font-semibold text-sm whitespace-nowrap">Chat with AI</span>
+        <img src="/2.2.png" alt="Chat" className="w-8 h-8 object-contain" />
+        <span className="font-medium text-sm whitespace-nowrap">Chat with AI</span>
       </button>
 
       {/* Popup dialog */}
       <dialog
         ref={dialogRef}
         onClose={() => setOpen(false)}
-        className="w-full max-w-lg bg-white border border-gray-200 rounded-2xl shadow-2xl p-0 backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+        className="w-full max-w-lg bg-white border border-gray-200 rounded-[28px] shadow-[0_8px_40px_rgba(0,0,0,0.18)] p-0 backdrop:bg-black/40 backdrop:backdrop-blur-sm"
       >
         <div className="flex flex-col max-h-[80vh]">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 bg-brand-blue rounded-t-2xl">
-            <div className="flex items-center gap-2">
-              <img
-                src="/2.2.png"
-                alt="Teklrn AI"
-                className="w-8 h-8 object-contain"
-              />
-              <h3 className="text-lg font-semibold text-white">Teklrn AI Chat</h3>
+          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+            <div className="flex items-center gap-3">
+              <img src="/2.2.png" alt="Teklrn AI" className="w-8 h-8 object-contain" />
+              <h3 className="text-lg font-medium text-gray-700">Teklrn AI</h3>
             </div>
             <button
               onClick={() => setOpen(false)}
-              className="p-2 text-white/80 hover:text-white transition-colors"
+              className="p-2 rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors"
               aria-label="Close"
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -161,29 +155,34 @@ export default function ChatBox() {
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-4 min-h-[200px] bg-gray-50">
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 min-h-[200px] bg-white">
               {messages.length === 0 && (
-                <p className="text-gray-500 text-center text-sm mt-8">
-                  Ask anything to Teklrn AI... (try &quot;generate an image of a sunset&quot;)
-                </p>
+                <div className="flex flex-col items-center justify-center text-center mt-10 gap-3">
+                  <img src="/2.2.png" alt="Teklrn AI" className="w-10 h-10 object-contain" />
+                  <p className="text-gray-500 text-base">
+                    How can I help you today?
+                  </p>
+                  <p className="text-gray-400 text-xs">
+                    Try &quot;generate an image of a sunset&quot;
+                  </p>
+                </div>
               )}
             {messages.map((m, i) => (
-              <div
-                key={i}
-                className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
-              >
-                  <div
-                    className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm leading-relaxed ${
-                      m.role === "user"
-                        ? "bg-brand-blue text-white"
-                        : "bg-white text-gray-800 border border-gray-200"
-                    }`}
-                  >
+              m.role === "user" ? (
+                <div key={i} className="flex justify-end">
+                  <div className="max-w-[80%] rounded-[24px] rounded-br-md bg-[#f0f4f9] text-gray-800 px-4 py-2.5 text-sm leading-relaxed">
+                    {m.content}
+                  </div>
+                </div>
+              ) : (
+                <div key={i} className="flex gap-3 justify-start">
+                  <img src="/2.2.png" alt="Teklrn AI" className="w-6 h-6 mt-1 shrink-0 object-contain" />
+                  <div className="max-w-[85%] text-gray-800 text-sm leading-relaxed">
                     {m.image && (
                       <img
                         src={m.image}
                         alt={m.content}
-                        className="mb-2 rounded-lg max-w-full h-auto"
+                        className="mb-2 rounded-2xl max-w-full h-auto"
                         loading="lazy"
                       />
                     )}
@@ -201,7 +200,7 @@ export default function ChatBox() {
                           code: ({ children, className }) => {
                             const isBlock = className?.includes("language-");
                             return isBlock ? (
-                              <pre className="bg-gray-900 text-gray-100 rounded-lg p-3 mb-2 overflow-x-auto text-xs">
+                              <pre className="bg-gray-900 text-gray-100 rounded-xl p-3 mb-2 overflow-x-auto text-xs">
                                 <code>{children}</code>
                               </pre>
                             ) : (
@@ -228,26 +227,37 @@ export default function ChatBox() {
                       loading && i === messages.length - 1 ? "..." : ""
                     )}
                   </div>
-              </div>
+                </div>
+              )
             ))}
             <div ref={messagesEndRef} />
           </div>
 
           {/* Input */}
-          <form onSubmit={sendMessage} className="px-6 py-4 border-t border-gray-200 bg-white rounded-b-2xl">
-            <div className="relative">
+          <form onSubmit={sendMessage} className="px-4 pb-4 pt-1 bg-white rounded-b-[28px]">
+            <div className="flex items-end gap-2 rounded-[28px] bg-[#f0f4f9] px-2 py-2 focus-within:ring-2 focus-within:ring-brand-blue/30 transition-shadow">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="w-9 h-9 rounded-full text-gray-500 hover:bg-gray-200 flex items-center justify-center shrink-0 transition-colors"
+                aria-label="Close"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
               <input
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask anything to Teklrn..."
+                placeholder="Ask anything"
                 disabled={loading}
-                className="w-full rounded-full border border-gray-300 bg-gray-50 px-6 py-3 pr-12 text-gray-900 placeholder-gray-500 focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/30 transition-colors disabled:opacity-50"
+                className="flex-1 bg-transparent text-gray-900 placeholder-gray-500 px-1 py-2 text-sm focus:outline-none disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={loading || !input.trim()}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-brand-blue text-white flex items-center justify-center hover:bg-brand-blueDark transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="w-9 h-9 rounded-full bg-brand-blue text-white flex items-center justify-center hover:bg-brand-blueDark transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                 aria-label="Send"
               >
                 {loading ? (
@@ -265,6 +275,6 @@ export default function ChatBox() {
           </form>
         </div>
       </dialog>
-    </>
+    </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 export default function Footer() {
   return (
     <footer className="pt-16 pb-12 border-t border-white/10 bg-black">
@@ -71,7 +73,7 @@ export default function Footer() {
             <ul className="space-y-2 text-gray-400">
               <li>
                 <a
-                  href="https://teklrn.ai/docs"
+                  href="https://teklrn.com/docs"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-white transition-colors"
@@ -104,6 +106,11 @@ export default function Footer() {
           <div>
             <h4 className="text-white font-semibold mb-4">Community</h4>
             <ul className="space-y-2 text-gray-400">
+              <li>
+                <Link href="/social" className="hover:text-white transition-colors">
+                  Teklrn Social
+                </Link>
+              </li>
               <li>
                 <a
                   href="https://x.com/kilocode"
