@@ -122,7 +122,7 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "YouTube",
       date: now - 1000 * 60 * 15,
-      videoEmbed: videoForTopic("Social", item.title ?? ""),
+      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "Instagram launches AI-powered creative tools for Reels",
@@ -132,7 +132,7 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "Instagram",
       date: now - 1000 * 60 * 30,
-      videoEmbed: videoForTopic("Social", item.title ?? ""),
+      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "TikTok Shop hits $100M daily GMV in US",
@@ -142,7 +142,7 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "TikTok",
       date: now - 1000 * 60 * 45,
-      videoEmbed: videoForTopic("Social", item.title ?? ""),
+      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "X rolls out long-form video monetization for Premium",
@@ -152,7 +152,7 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "X",
       date: now - 1000 * 60 * 60,
-      videoEmbed: videoForTopic("Social", item.title ?? ""),
+      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "Meta unveils Orion AR glasses prototype",
@@ -172,7 +172,7 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "LinkedIn",
       date: now - 1000 * 60 * 120,
-      videoEmbed: videoForTopic("Social", item.title ?? ""),
+      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "Discord launches embedded app SDK for developers",
@@ -192,7 +192,7 @@ function generateBrandPosts(): Item[] {
       topic: "Finance",
       outlet: "Reddit",
       date: now - 1000 * 60 * 180,
-      videoEmbed: videoForTopic("Finance", item.title ?? ""),
+      videoEmbed: videoForTopic("Finance"),
     },
     {
       title: "Netflix adds 13M subscribers, cracks password sharing",
@@ -202,7 +202,7 @@ function generateBrandPosts(): Item[] {
       topic: "Music",
       outlet: "Netflix",
       date: now - 1000 * 60 * 210,
-      videoEmbed: videoForTopic("Music", item.title ?? ""),
+      videoEmbed: videoForTopic("Music"),
     },
     {
       title: "Tesla FSD v12.4: End-to-end neural nets drive 99% of miles",
@@ -222,7 +222,7 @@ function generateBrandPosts(): Item[] {
       topic: "AI",
       outlet: "OpenAI",
       date: now - 1000 * 60 * 270,
-      videoEmbed: videoForTopic("AI", item.title ?? ""),
+      videoEmbed: videoForTopic("AI"),
     },
     {
       title: "NVIDIA Blackwell GPUs: 25x AI inference performance",
@@ -232,7 +232,7 @@ function generateBrandPosts(): Item[] {
       topic: "AI",
       outlet: "NVIDIA",
       date: now - 1000 * 60 * 300,
-      videoEmbed: videoForTopic("AI", item.title ?? ""),
+      videoEmbed: videoForTopic("AI"),
     },
     {
       title: "Apple Vision Pro: 2M units sold in first 100 days",
@@ -252,7 +252,7 @@ function generateBrandPosts(): Item[] {
       topic: "Music",
       outlet: "Disney",
       date: now - 1000 * 60 * 360,
-      videoEmbed: videoForTopic("Music", item.title ?? ""),
+      videoEmbed: videoForTopic("Music"),
     },
     {
       title: "Amazon AWS Q1 revenue $25B, AI driving 30% growth",
