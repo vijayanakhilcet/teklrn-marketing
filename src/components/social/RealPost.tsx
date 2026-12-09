@@ -165,11 +165,11 @@ export default function RealPost({
   }
 
   const persona = {
-    name: pv.author.name,
-    handle: pv.author.username ?? pv.author.id?.slice(0, 6) ?? "",
-    from: pv.author.from_color,
-    to: pv.author.to_color,
-    logo: pv.author.logo,
+    name: pv.author?.name ?? "Unknown",
+    handle: pv.author?.username ?? pv.author?.id?.slice(0, 6) ?? "",
+    from: pv.author?.from_color ?? "#3b82f6",
+    to: pv.author?.to_color ?? "#9b72f2",
+    logo: pv.author?.logo,
   };
 
   return (
@@ -177,11 +177,11 @@ export default function RealPost({
       <Avatar persona={persona} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 text-sm">
-          <span className="font-semibold text-white truncate">{pv.author.name}</span>
+          <span className="font-semibold text-white truncate">{pv.author?.name ?? "Unknown"}</span>
           <span className="text-gray-500 truncate">@{persona.handle}</span>
           <span className="text-gray-600">·</span>
           <span className="text-gray-500 shrink-0">{ago(pv.created)}</span>
-          {pv.author.id !== me.id && (
+          {pv.author?.id !== me?.id && (
             <button
               onClick={onFollow}
               className={`ml-auto text-xs font-semibold rounded-full px-3 py-0.5 border transition-colors ${
