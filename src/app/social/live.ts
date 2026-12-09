@@ -162,7 +162,7 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Meta",
       date: now - 1000 * 60 * 90,
-      videoEmbed: videoForTopic("Tech", it.title ?? ""),
+      videoEmbed: videoForTopic("Tech"),
     },
     {
       title: "LinkedIn hits 1B members, launches AI career coach",
@@ -182,7 +182,7 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Discord",
       date: now - 1000 * 60 * 150,
-      videoEmbed: videoForTopic("Tech", it.title ?? ""),
+      videoEmbed: videoForTopic("Tech"),
     },
     {
       title: "Reddit IPO: RDDT shares surge 48% on debut",
@@ -212,7 +212,7 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Tesla",
       date: now - 1000 * 60 * 240,
-      videoEmbed: videoForTopic("Tech", it.title ?? ""),
+      videoEmbed: videoForTopic("Tech"),
     },
     {
       title: "OpenAI Sora: 60-second photorealistic video generation",
@@ -242,7 +242,7 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Apple",
       date: now - 1000 * 60 * 330,
-      videoEmbed: videoForTopic("Tech", it.title ?? ""),
+      videoEmbed: videoForTopic("Tech"),
     },
     {
       title: "Disney+ hits 164M subscribers, turns profitable",
@@ -262,7 +262,7 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Amazon",
       date: now - 1000 * 60 * 390,
-      videoEmbed: videoForTopic("Tech", it.title ?? ""),
+      videoEmbed: videoForTopic("Tech"),
     },
   ];
   return brandPosts;
