@@ -93,6 +93,10 @@ const TOPIC_VIDEO_MAP: Record<string, string> = {
 };
 
 // Return the direct MP4 video URL for a topic (falls back to world).
-export function videoFor(topic: string): string {
-  return TOPIC_VIDEO_MAP[topic] ?? TOPIC_VIDEO_MAP.World!;
+export function videoFor(topic: string, seed?: string): string {
+  const pool = Object.values(NEWS_VIDEOS);
+  if (!seed) return TOPIC_VIDEO_MAP[topic] ?? TOPIC_VIDEO_MAP.World!;
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return pool[h % pool.length]!;
 }
