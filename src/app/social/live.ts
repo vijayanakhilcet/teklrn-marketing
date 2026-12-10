@@ -326,7 +326,7 @@ export async function fetchLive(): Promise<PostView[]> {
   const livePosts = items.slice(0, 12).map(toPost);
 
   // Merge: DB posts first (persisted), then live posts
-  const merged = [...dbPosts, ...livePosts];
+  const merged = [...livePosts, ...dbPosts];
   const seen = new Set<string>();
   return merged.filter((p) => {
     if (seen.has(p.id)) return false;
