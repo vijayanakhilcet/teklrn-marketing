@@ -1,40 +1,127 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ProfileHeader from "@/components/social/ProfileHeader";
 import AdSlot from "@/components/social/AdSlot";
 import Avatar from "@/components/social/Avatar";
 import AuthModal from "@/components/social/AuthModal";
 import RealPost from "@/components/social/RealPost";
-import { resolveImage } from "@/app/social/images";
 import { VideoProvider } from "@/components/social/VideoContext";
 import { fetchLive } from "@/app/social/live";
-import {
-  type PostView,
-  type Profile,
-} from "@/lib/social-store";
+import { type PostView, type Profile } from "@/lib/social-store";
+import { topics } from "@/app/social/data";
 
 type AuthUser = { id: string; email?: string; user_metadata?: { name?: string } };
+
+// v2: v1 caches held posts with generic stock videos attached; bump to drop them.
+const CACHE_PREFIX = "teklrn-social-cache-v2-";
+const DEFAULT_KEY = "__default__";
+
+function cacheKeyFor(interests: string[]): string {
+  return interests.length === 0 ? DEFAULT_KEY : interests.slice().sort().join(",");
+}
+
+function loadInterests(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const saved = localStorage.getItem("teklrn-social-interests");
+    if (saved) return JSON.parse(saved);
+  } catch {}
+  return [];
+}
+
+function saveInterests(val: string[]) {
+  try { localStorage.setItem("teklrn-social-interests", JSON.stringify(val)); } catch {}
+}
+
+function loadCached(key: string): PostView[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + key);
+    if (!raw) return [];
+    return JSON.parse(raw) as PostView[];
+  } catch {
+    return [];
+  }
+}
+
+function filterByInterests(posts: PostView[], ints: string[]): PostView[] {
+  if (!ints.length) return posts;
+  return posts.filter((p) => ints.includes(p.topic) || ints.some((i) => p.body.toLowerCase().includes(i.toLowerCase())));
+}
+
+function filterByHashtag(posts: PostView[], tag: string): PostView[] {
+  if (!tag) return posts;
+  const lower = tag.toLowerCase();
+  return posts.filter((p) => p.body.toLowerCase().includes(`#${lower}`));
+}
+
+export function extractHashtags(text: string): string[] {
+  const tags = text.match(/#\w+/g);
+  if (!tags) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const t of tags) {
+    const tag = t.slice(1).toLowerCase();
+    if (!seen.has(tag)) {
+      seen.add(tag);
+      result.push(tag);
+    }
+  }
+  return result;
+}
 
 export default function RealFeed() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [me, setMe] = useState<Profile | null>(null);
-  const [posts, setPosts] = useState<PostView[]>([]);
-  const [live, setLive] = useState<PostView[]>([]);
-  const [newPosts, setNewPosts] = useState(0);
-  const feedRef = useRef<HTMLDivElement>(null);
+  const [interests, setInterests] = useState<string[]>(loadInterests);
+  const [activeKey, setActiveKey] = useState<string>(cacheKeyFor(loadInterests()));
+  const [hashtagFilter, setHashtagFilter] = useState<string>("");
+  const [feed, setFeed] = useState<PostView[]>([]);
+  const [pendingPosts, setPendingPosts] = useState<PostView[]>([]);
   const [following, setFollowing] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
   const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState<"in" | "up">("in");
-  const [loading, setLoading] = useState(true);
+  const [showInterests, setShowInterests] = useState(false);
+
+  const feedRef = useRef<HTMLDivElement>(null);
+  const bannerRef = useRef<HTMLDivElement>(null);
 
   function openAuth(mode: "in" | "up") {
     setAuthMode(mode);
     setShowAuth(true);
   }
 
-  // Auth state - use API route instead of direct Supabase
+  // Background poll: fetch fresh posts, accumulate new ones into pendingPosts (do not auto-merge)
+  const pollFresh = useCallback(async () => {
+    try {
+      const fresh = await fetchLive();
+      if (!fresh.length) return;
+      const filtered = filterByInterests(fresh, interests);
+      const currentIds = new Set(feed.map((p) => p.id));
+      const pendingIds = new Set(pendingPosts.map((p) => p.id));
+      const add = filtered.filter((p) => !currentIds.has(p.id) && !pendingIds.has(p.id));
+      if (add.length > 0) {
+        setPendingPosts((prev) => [...add, ...prev].slice(0, 20));
+      }
+    } catch {
+      /* keep existing */
+    }
+  }, [feed, interests, pendingPosts]);
+
+  // Mount: render cache instantly, then background poll
+  useEffect(() => {
+    const cached = loadCached(activeKey);
+    if (cached.length > 0) {
+      setFeed(cached);
+    }
+    void pollFresh();
+    const timer = setInterval(() => void pollFresh(), 30000);
+    return () => clearInterval(timer);
+  }, [activeKey, pollFresh]);
+
+  // Auth state
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -49,15 +136,12 @@ export default function RealFeed() {
       }
     };
     checkAuth();
-    
-    // Listen for storage changes (login/logout in other tabs)
     const handleStorage = () => checkAuth();
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
   }, []);
 
-  // Load my profile + follows when signed in. Create the profile if missing
-  // (e.g. accounts created before the signup trigger existed).
+  // Load profile + follows
   useEffect(() => {
     if (!user) {
       setMe(null);
@@ -82,82 +166,58 @@ export default function RealFeed() {
   }, [user]);
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const baseUrl = typeof window === "undefined" ? "http://localhost:3000" : window.location.origin;
-      const uid = user?.id ?? "";
-      const res = await fetch(`${baseUrl}/api/social/posts${uid ? `?uid=${uid}` : ""}`, { next: { revalidate: 60 } });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.posts) setPosts(json.posts);
-      }
+      const fresh = await fetchLive();
+      const filtered = filterByInterests(fresh, interests);
+      setFeed(filtered);
     } catch {
       /* ignore */
     }
-    setLoading(false);
-  }, [user]);
+  }, [interests]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  // Continuously pull the latest news and merge fresh posts at the top.
-  useEffect(() => {
-    let stopped = false;
-    const pull = async () => {
-      try {
-        const fresh = await fetchLive();
-        if (stopped || !fresh.length) return;
-        setLive((prev) => {
-          const seen = new Set(prev.map((p) => p.id));
-          const add = fresh.filter((p) => !seen.has(p.id));
-          if (add.length) setNewPosts((n) => n + add.length);
-          return [...add, ...prev].slice(0, 24);
-        });
-      } catch {
-        /* keep existing */
-      }
-    };
-    pull();
-    const timer = setInterval(pull, 30000);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }, []);
-
-  function scrollToNew() {
-    feedRef.current?.scrollIntoView({ behavior: "smooth" });
-    setNewPosts(0);
+  // Interest change: instant cached swap, background fetch
+  function toggleInterest(topic: string) {
+    const next = interests.includes(topic)
+      ? interests.filter((t) => t !== topic)
+      : [...interests, topic];
+    setInterests(next);
+    saveInterests(next);
+    setHashtagFilter("");
+    const key = cacheKeyFor(next);
+    setActiveKey(key);
+    const cached = loadCached(key);
+    if (cached.length > 0) {
+      setFeed(cached);
+      setPendingPosts([]);
+    }
+    void pollFresh();
   }
 
-  const feed = useMemo(() => [...live, ...posts], [live, posts]);
+  // Hashtag click: filter feed
+  function onHashtagClick(tag: string) {
+    setHashtagFilter(tag);
+    setPendingPosts([]);
+  }
 
-  // Resolve each post's image phrase to a real URL (skip http URLs & videos).
-  const [images, setImages] = useState<Record<string, string>>({});
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const next: Record<string, string> = {};
-      for (const pv of posts) {
-        const key = pv.img;
-        if (!key || key.startsWith("http")) continue;
-        if (images[key]) {
-          next[key] = images[key];
-          continue;
-        }
-        try {
-          next[key] = await resolveImage(key);
-        } catch {
-          /* ignore */
-        }
-      }
-      if (!cancelled && Object.keys(next).length) setImages((prev) => ({ ...prev, ...next }));
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [posts, images]);
+  // Clear hashtag filter
+  function clearHashtagFilter() {
+    setHashtagFilter("");
+  }
+
+  // Apply pending posts: scroll to top, prepend, dismiss banner
+  function applyPending() {
+    if (pendingPosts.length === 0) return;
+    setFeed((prev) => [...pendingPosts, ...prev].slice(0, 30));
+    setPendingPosts([]);
+    setHashtagFilter("");
+    requestAnimationFrame(() => {
+      feedRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    });
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -179,8 +239,8 @@ export default function RealFeed() {
   }
 
   function patch(id: string, fn: (p: PostView) => PostView) {
-    setPosts((prev) => prev.map((p) => (p.id === id ? fn(p) : p)));
-    setLive((prev) => prev.map((p) => (p.id === id ? fn(p) : p)));
+    setFeed((prev) => prev.map((p) => (p.id === id ? fn(p) : p)));
+    setPendingPosts((prev) => prev.map((p) => (p.id === id ? fn(p) : p)));
   }
 
   async function interact(postId: string, action: "like" | "repost" | "comment" | "follow", extra?: { body?: string; targetId?: string }) {
@@ -254,6 +314,11 @@ export default function RealFeed() {
   };
   const meOr = me ?? fallback;
 
+  const baseFeed = hashtagFilter ? filterByHashtag(feed, hashtagFilter) : feed;
+  // Text-only posts are shown as-is; a post only renders a video when it
+  // carries its own (pv.video), never a stock/search clip.
+  const visibleFeed = baseFeed;
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-6">
       <ProfileHeader />
@@ -276,26 +341,59 @@ export default function RealFeed() {
 
         {/* Feed */}
         <main className="border border-white/10 rounded-2xl overflow-hidden bg-[#0b0b0d]">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30">
+          <div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30">
             <div>
               <h1 className="text-white font-bold text-lg leading-tight">Home</h1>
               <p className="text-gray-500 text-xs">Real people, real discussions</p>
             </div>
-            {user ? (
-              <button onClick={signOut} className="text-xs text-gray-400 hover:text-white border border-white/10 rounded-full px-3 py-1 transition-colors">
-                Sign out
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setShowInterests((s) => !s)}
+                className="flex items-center gap-1.5 text-xs font-medium text-brand-blue hover:text-brand-blue border border-brand-blue/30 rounded-full px-3 py-1.5 transition-colors"
+                aria-label="Edit interests"
+                title="Edit interests"
+              >
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                </svg>
+                <span>Interests</span>
               </button>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button onClick={() => openAuth("in")} className="text-xs text-gray-300 hover:text-white border border-white/15 rounded-full px-3 py-1 transition-colors">
-                  Sign in
+              {user ? (
+                <button onClick={signOut} className="text-xs text-gray-400 hover:text-white border border-white/10 rounded-full px-3 py-1 transition-colors">
+                  Sign out
                 </button>
-                <button onClick={() => openAuth("up")} className="text-xs font-semibold text-white bg-brand-blue rounded-full px-3 py-1 hover:bg-brand-blueDark transition-colors">
-                  Sign up
-                </button>
-              </div>
-            )}
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button onClick={() => openAuth("in")} className="text-xs text-gray-300 hover:text-white border border-white/15 rounded-full px-3 py-1 transition-colors">
+                    Sign in
+                  </button>
+                  <button onClick={() => openAuth("up")} className="text-xs font-semibold text-white bg-brand-blue rounded-full px-3 py-1 hover:bg-brand-blueDark transition-colors">
+                    Sign up
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* New Posts notification banner */}
+          {pendingPosts.length > 0 && (
+            <div
+              ref={bannerRef}
+              className="mx-4 mt-2 mb-4 px-4 py-2.5 rounded-full bg-brand-blue text-white text-sm font-semibold shadow-lg flex items-center justify-between gap-3 cursor-pointer hover:bg-brand-blueDark transition-colors"
+              onClick={applyPending}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === "Enter" && applyPending()}
+            >
+              <div className="flex items-center gap-2">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>{pendingPosts.length} new post{pendingPosts.length > 1 ? "s" : ""}</span>
+              </div>
+              <span>Show</span>
+            </div>
+          )}
 
           {/* Composer */}
           {user ? (
@@ -316,8 +414,8 @@ export default function RealFeed() {
               </div>
             </form>
           ) : (
-            <div className="flex items-center justify-between gap-3 px-4 py-4 border-b border-white/10 bg-brand-blue/5">
-              <p className="text-gray-300 text-sm">Sign in to post, comment, like, and follow.</p>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 px-4 py-4 border-b border-white/10 bg-brand-blue/5">
+              <p className="text-gray-300 text-sm text-center sm:text-left">Sign in to post, comment, like, and follow.</p>
               <div className="flex items-center gap-2">
                 <button onClick={() => openAuth("in")} className="rounded-full border border-white/20 text-white text-sm font-semibold px-4 py-1.5 hover:bg-white/10 transition-colors">
                   Sign in
@@ -329,37 +427,43 @@ export default function RealFeed() {
             </div>
           )}
 
-          {loading && feed.length === 0 ? (
-            <p className="text-gray-500 text-sm px-4 py-6">Loading posts...</p>
-          ) : feed.length === 0 ? (
-            <p className="text-gray-500 text-sm px-4 py-6">No posts yet. Be the first to post.</p>
-          ) : (
-            <>
-              {newPosts > 0 && (
-                <button
-                  onClick={scrollToNew}
-                  className="mx-4 mt-2 mb-4 px-4 py-2 rounded-full bg-brand-blue text-white text-sm font-semibold shadow-lg hover:bg-brand-blueDark transition-colors flex items-center gap-2 mx-auto"
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>
-                  {newPosts} new post{newPosts > 1 ? "s" : ""} — tap to view
-                </button>
-              )}
+          {/* Hashtag filter active indicator */}
+          {hashtagFilter && (
+            <div className="px-4 py-2 flex items-center gap-2 bg-white/5 border-b border-white/10">
+              <button
+                onClick={clearHashtagFilter}
+                className="flex items-center gap-1 text-xs text-brand-blue hover:text-brand-blueDark transition-colors"
+              >
+                <span>#{hashtagFilter}</span>
+                <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+              <span className="text-xs text-gray-400">Showing posts tagged #{hashtagFilter}</span>
+            </div>
+          )}
+
+          {/* Feed content */}
+          <div className="relative mt-1">
+            {visibleFeed.length === 0 && pendingPosts.length === 0 ? (
+              <div className="px-4 py-12 text-center">
+                {hashtagFilter ? (
+                  <p className="text-gray-500 text-sm">No posts tagged #{hashtagFilter}.</p>
+                ) : (
+                  <p className="text-gray-500 text-sm">No posts yet. Tap Interests to select topics.</p>
+                )}
+              </div>
+            ) : (
               <div ref={feedRef} className="mt-1">
                 <VideoProvider>
-                  {feed.map((pv, i) => {
-                    const meta = (pv as PostView & { _meta?: { outlet: string; videoEmbed?: string; sourceLink: string } })._meta;
-                    const videoUrl = meta?.videoEmbed;
-                    const imgSrc = pv.img?.startsWith("http") ? pv.img : (pv.img ? images[pv.img] : "");
+                  {visibleFeed.map((pv, i) => {
                     return (
-                      <div key={pv.id}>
+                      <div key={pv.id} ref={i === visibleFeed.length - 1 ? feedRef : undefined}>
                         <RealPost
                           pv={pv}
                           me={meOr}
                           following={following.has(pv.author?.id ?? "")}
-                          image={imgSrc}
-                          video={videoUrl}
-                          outlet={meta?.outlet}
-                          pid={pv.id}
+                          onHashtagClick={onHashtagClick}
                           onLike={() => onLike(pv)}
                           onRepost={() => onRepost(pv)}
                           onComment={(body) => onComment(pv, body)}
@@ -371,8 +475,8 @@ export default function RealFeed() {
                   })}
                 </VideoProvider>
               </div>
-            </>
-          )}
+            )}
+          </div>
         </main>
 
         {/* Right sidebar */}
@@ -416,6 +520,37 @@ export default function RealFeed() {
           </div>
         </aside>
       </div>
+
+      {showInterests && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md bg-[#0b0b0d] border border-white/10 rounded-2xl p-6">
+            <h2 className="text-white text-xl font-bold mb-4">Select Interests</h2>
+            <p className="text-gray-400 text-sm mb-6">Choose topics to personalize your feed.</p>
+            <div className="flex flex-wrap gap-2">
+              {topics.map((t) => {
+                const on = interests.includes(t);
+                return (
+                  <button
+                    key={t}
+                    onClick={() => toggleInterest(t)}
+                    className={`text-xs rounded-full px-3 py-1 border transition-colors ${
+                      on ? "bg-brand-blue/20 border-brand-blue text-white" : "border-white/15 text-gray-400 hover:border-white/30"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => setShowInterests(false)}
+              className="w-full mt-6 rounded-full bg-brand-blue text-white font-semibold py-2.5 hover:bg-brand-blueDark transition-colors"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
 
       {showAuth && <AuthModal initialMode={authMode} onClose={() => setShowAuth(false)} />}
     </div>

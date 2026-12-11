@@ -45,6 +45,8 @@ export async function GET() {
         },
         topic: p.topic,
         img: p.img_url ?? p.img ?? "",
+        media: (p.img_url ?? p.img) ? [p.img_url ?? p.img] : [],
+        video: p.video_url || undefined,
         body: p.body,
         created: p.created_at,
         likeCount: p.like_count ?? 0,

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { brandPosters, type BrandPoster } from "@/app/social/data";
-import { videoFor } from "@/app/social/images";
 
 const BRAND_POST_TEMPLATES = [
   {
@@ -77,6 +76,64 @@ const COMPANY_DATA: Record<string, { features: string[]; products: string[]; met
   Pika: { features: ["Pika 1.0", "Extend", "Modify", "Sound"], products: ["Pika Art", "Pika API"], metrics: ["5M users", "50M videos"], drivers: ["Pro", "API", "Enterprise"] },
   Sora: { features: ["60s video", "Physics sim", "Multi-shot", "Style transfer"], products: ["Sora"], metrics: ["Red teaming", "Creative partners"], drivers: ["Enterprise", "Creative", "API"] },
 };
+
+const GATEWAY_URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
+
+async function generateAIBrandPost(poster: BrandPoster, recentNews: string): Promise<{ title: string; desc: string; topic: string } | null> {
+  try {
+    const prompt = `You are ${poster.name}'s official social media account. Create an engaging, authentic social media post about a recent development.
+
+Company: ${poster.name}
+Handle: @${poster.handle}
+Topic focus: ${poster.topic}
+Hashtags: ${poster.hashtags?.join(" ") || ""}
+
+Recent news context: ${recentNews || "No specific recent news - create a general engaging post about the company's domain."}
+
+Requirements:
+- Write in the authentic voice of ${poster.name}
+- Include a compelling hook in the first line
+- Add 2-3 sentences of context/detail
+- Include 2-3 relevant hashtags at the end
+- Keep it under 280 characters total
+- Make it engaging and shareable
+- Sound like a real company announcement, not marketing fluff
+
+Return ONLY a JSON object with: { "title": "hook line", "desc": "detail sentences", "topic": "${poster.topic}" }`;
+
+    const response = await fetch(GATEWAY_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer anonymous",
+      },
+      body: JSON.stringify({
+        model: "kilo-auto/free",
+        messages: [{ role: "user", content: prompt }],
+        stream: false,
+        temperature: 0.8,
+        max_tokens: 300,
+      }),
+    });
+
+    if (!response.ok) return null;
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || "";
+    
+    // Try to parse JSON from response
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (parsed.title && parsed.desc) {
+        return { title: parsed.title, desc: parsed.desc, topic: poster.topic };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 function generateBrandPost(poster: BrandPoster): { title: string; desc: string; topic: string } {
   const templates = BRAND_POST_TEMPLATES.filter((t) => t.topic === poster.topic || t.topic === "Tech" || t.topic === "AI");
@@ -183,6 +240,29 @@ function generateBrandPost(poster: BrandPoster): { title: string; desc: string; 
   return { title, desc, topic: poster.topic };
 }
 
+async function fetchRecentNewsForTopic(topic: string): Promise<string> {
+  try {
+    // This would ideally fetch from the live.ts sources
+    // For now, return a topic-specific prompt
+    const topicContexts: Record<string, string> = {
+      AI: "Latest: New open-source models matching GPT-4, AI regulation advancing in EU, breakthrough in reasoning capabilities",
+      Tech: "Latest: Major cloud outages, new developer APIs, chip breakthroughs, keynote season announcements",
+      Science: "Latest: Battery density breakthroughs, fossil discoveries rewriting history, fusion energy records",
+      Space: "Latest: Crew launches, new planetary discoveries, lunar mission payloads, Starship test flights",
+      Finance: "Latest: Inflation cooling, rate cut expectations, major IPOs, earnings beats",
+      Sports: "Latest: Championship finals, record-breaking performances, underdog victories",
+      Gaming: "Latest: Surprise indie hits, console updates, long-awaited remakes announced",
+      Music: "Latest: Festival lineups, viral independent artists, surprise collaborations",
+      Climate: "Latest: Renewable records, glacier melt data, city cooling initiatives",
+      World: "Latest: Peace talks, heatwave emergencies, record election turnouts",
+      Social: "Latest: Platform monetization updates, creator economy growth, new AI creative tools",
+    };
+    return topicContexts[topic] || "General tech and industry updates";
+  } catch {
+    return "";
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     if (!supabase) {
@@ -192,18 +272,48 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const count = Math.min(Math.max(body.count || 5, 1), 20);
     const posterNames = body.posters as string[] | undefined;
+    const useAI = body.useAI !== false; // Default to true
 
     const availablePosters = posterNames
       ? brandPosters.filter((p) => posterNames.includes(p.name))
       : brandPosters;
 
-    console.log("Generate: availablePosters", availablePosters.length, "count", count);
+    console.log("Generate: availablePosters", availablePosters.length, "count", count, "useAI", useAI);
 
     const generated = [];
     for (let i = 0; i < count; i++) {
       const poster = availablePosters[Math.floor(Math.random() * availablePosters.length)];
-      const { title, desc, topic } = generateBrandPost(poster);
+      
+      let title: string, desc: string, topic: string;
+      
+      if (useAI) {
+        const recentNews = await fetchRecentNewsForTopic(poster.topic);
+        const aiResult = await generateAIBrandPost(poster, recentNews);
+        
+        if (aiResult) {
+          title = aiResult.title;
+          desc = aiResult.desc;
+          topic = aiResult.topic;
+        } else {
+          // Fallback to template
+          const fallback = generateBrandPost(poster);
+          title = fallback.title;
+          desc = fallback.desc;
+          topic = fallback.topic;
+        }
+      } else {
+        const fallback = generateBrandPost(poster);
+        title = fallback.title;
+        desc = fallback.desc;
+        topic = fallback.topic;
+      }
+
       const now = new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24 * 7).toISOString();
+
+      // Generated brand posts carry no video: a video is only attached when
+      // it belongs to the post itself (see the x-video pipeline). Attaching
+      // stock/search videos here produced irrelevant clips on the feed.
+      const videoUrl: string | null = null;
 
       const postData = {
         author_id: `bot-${poster.handle}`,
@@ -216,7 +326,7 @@ export async function POST(req: NextRequest) {
         body: `${title}\n\n${desc}\n\n${(poster.hashtags ?? []).slice(0, 3).join(" ")}`,
         topic,
         img_url: "",
-        video_url: videoFor(topic),
+        video_url: videoUrl,
         outlet: poster.name,
         source_link: `https://${poster.handle.toLowerCase()}.com`,
         created_at: now,
@@ -250,11 +360,12 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const count = Math.min(Math.max(parseInt(searchParams.get("count") || "5"), 1), 20);
   const posterNames = searchParams.get("posters")?.split(",");
+  const useAI = searchParams.get("useAI") !== "false";
 
   const mockReq = new Request(req.url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ count, posters: posterNames }),
+    body: JSON.stringify({ count, posters: posterNames, useAI }),
   });
 
   return POST(mockReq as unknown as NextRequest);

@@ -1,26 +1,61 @@
 import { personas, brandPosters, type Persona, type BrandPoster } from "@/app/social/data";
 import type { PostView, Profile } from "@/lib/social-store";
-import { videoFor } from "@/app/social/images";
+import { fetchMediaForTopic, searchRelatedVideo } from "@/app/social/images";
 
-type Feed = { url: string; topic: string; outlet: string };
+type Feed = { url: string; topic: string; outlet: string; weight?: number; minQuality?: number };
 
 const FEEDS: Feed[] = [
-  { url: "https://feeds.bbci.co.uk/news/world/rss.xml", topic: "World", outlet: "BBC" },
-  { url: "https://feeds.bbci.co.uk/news/technology/rss.xml", topic: "Tech", outlet: "BBC" },
-  { url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", topic: "Science", outlet: "BBC" },
-  { url: "https://feeds.bbci.co.uk/news/business/rss.xml", topic: "Finance", outlet: "BBC" },
-  { url: "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", topic: "Tech", outlet: "NYT" },
-  { url: "https://techcrunch.com/feed/", topic: "Tech", outlet: "TechCrunch" },
-  { url: "https://www.theverge.com/rss/index.xml", topic: "Tech", outlet: "The Verge" },
-  { url: "https://www.wired.com/feed/rss", topic: "Tech", outlet: "Wired" },
-  { url: "https://www.theguardian.com/world/rss", topic: "World", outlet: "Guardian" },
-  { url: "https://www.theguardian.com/technology/rss", topic: "Tech", outlet: "Guardian" },
-  { url: "https://www.cnbc.com/id/100003114/device/rss/rss.html", topic: "Finance", outlet: "CNBC" },
-  { url: "https://www.nasa.gov/rss/dyn/breaking_news.rss", topic: "Space", outlet: "NASA" },
-  { url: "https://www.espn.com/espn/rss/news", topic: "Sports", outlet: "ESPN" },
+  // Major news outlets
+  { url: "https://feeds.bbci.co.uk/news/world/rss.xml", topic: "World", outlet: "BBC", weight: 1.0 },
+  { url: "https://feeds.bbci.co.uk/news/technology/rss.xml", topic: "Tech", outlet: "BBC", weight: 1.0 },
+  { url: "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml", topic: "Science", outlet: "BBC", weight: 1.0 },
+  { url: "https://feeds.bbci.co.uk/news/business/rss.xml", topic: "Finance", outlet: "BBC", weight: 1.0 },
+  { url: "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", topic: "Tech", outlet: "NYT", weight: 1.0 },
+  { url: "https://rss.nytimes.com/services/xml/rss/nyt/Science.xml", topic: "Science", outlet: "NYT", weight: 1.0 },
+  { url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", topic: "World", outlet: "NYT", weight: 1.0 },
+  { url: "https://techcrunch.com/feed/", topic: "Tech", outlet: "TechCrunch", weight: 1.2 },
+  { url: "https://www.theverge.com/rss/index.xml", topic: "Tech", outlet: "The Verge", weight: 1.1 },
+  { url: "https://www.wired.com/feed/rss", topic: "Tech", outlet: "Wired", weight: 1.0 },
+  { url: "https://www.theguardian.com/world/rss", topic: "World", outlet: "Guardian", weight: 1.0 },
+  { url: "https://www.theguardian.com/technology/rss", topic: "Tech", outlet: "Guardian", weight: 1.0 },
+  { url: "https://www.theguardian.com/science/rss", topic: "Science", outlet: "Guardian", weight: 1.0 },
+  { url: "https://www.theguardian.com/business/rss", topic: "Finance", outlet: "Guardian", weight: 1.0 },
+  { url: "https://www.cnbc.com/id/100003114/device/rss/rss.html", topic: "Finance", outlet: "CNBC", weight: 1.0 },
+  { url: "https://www.reuters.com/business/technology/rss.xml", topic: "Tech", outlet: "Reuters", weight: 1.0 },
+  { url: "https://www.reuters.com/world/rss.xml", topic: "World", outlet: "Reuters", weight: 1.0 },
+  { url: "https://www.nasa.gov/rss/dyn/breaking_news.rss", topic: "Space", outlet: "NASA", weight: 1.2 },
+  { url: "https://www.espn.com/espn/rss/news", topic: "Sports", outlet: "ESPN", weight: 1.0 },
+  { url: "https://www.engadget.com/rss.xml", topic: "Tech", outlet: "Engadget", weight: 1.0 },
+  { url: "https://arstechnica.com/feed/", topic: "Tech", outlet: "Ars Technica", weight: 1.1 },
+  { url: "https://www.axios.com/feeds/technology.xml", topic: "Tech", outlet: "Axios", weight: 1.1 },
+  { url: "https://www.bloomberg.com/feed/technology", topic: "Tech", outlet: "Bloomberg", weight: 1.0 },
+  { url: "https://www.ft.com/technology?format=rss", topic: "Tech", outlet: "Financial Times", weight: 1.0 },
+  { url: "https://www.theverge.com/ai/rss/index.xml", topic: "AI", outlet: "The Verge AI", weight: 1.2 },
+  { url: "https://venturebeat.com/category/ai/feed/", topic: "AI", outlet: "VentureBeat AI", weight: 1.2 },
+  { url: "https://www.artificialintelligence-news.com/feed/", topic: "AI", outlet: "AI News", weight: 1.0 },
+  { url: "https://www.sciencedaily.com/rss/top/science.xml", topic: "Science", outlet: "ScienceDaily", weight: 1.0 },
+  { url: "https://phys.org/rss-feed/", topic: "Science", outlet: "Phys.org", weight: 1.0 },
+  { url: "https://www.nature.com/subjects/scientific-community-and-society/rss.xml", topic: "Science", outlet: "Nature", weight: 1.0 },
+  { url: "https://www.space.com/feeds/all", topic: "Space", outlet: "Space.com", weight: 1.0 },
+  { url: "https://www.spacex.com/updates/rss.xml", topic: "Space", outlet: "SpaceX", weight: 1.2 },
+  { url: "https://www.cnbc.com/id/10001147/device/rss/rss.html", topic: "Finance", outlet: "CNBC Markets", weight: 1.0 },
+  { url: "https://www.marketwatch.com/rss/topstories", topic: "Finance", outlet: "MarketWatch", weight: 1.0 },
+  { url: "https://www.wsj.com/xml/rss/3_7013.xml", topic: "Finance", outlet: "WSJ", weight: 1.0 },
+  { url: "https://www.espn.com/espn/rss/nfl/news", topic: "Sports", outlet: "ESPN NFL", weight: 1.0 },
+  { url: "https://www.espn.com/espn/rss/nba/news", topic: "Sports", outlet: "ESPN NBA", weight: 1.0 },
+  { url: "https://www.fifa.com/rss/fifa.xml", topic: "Sports", outlet: "FIFA", weight: 1.0 },
+  { url: "https://www.polygon.com/rss/index.xml", topic: "Gaming", outlet: "Polygon", weight: 1.0 },
+  { url: "https://www.ign.com/rss.xml", topic: "Gaming", outlet: "IGN", weight: 1.0 },
+  { url: "https://www.gamespot.com/feeds/mashup/", topic: "Gaming", outlet: "GameSpot", weight: 1.0 },
+  { url: "https://pitchfork.com/rss/news/", topic: "Music", outlet: "Pitchfork", weight: 1.0 },
+  { url: "https://www.rollingstone.com/music/music-news/rss/", topic: "Music", outlet: "Rolling Stone", weight: 1.0 },
+  { url: "https://www.billboard.com/feed/", topic: "Music", outlet: "Billboard", weight: 1.0 },
+  { url: "https://www.npr.org/rss/rss.php?id=1007", topic: "World", outlet: "NPR", weight: 1.0 },
+  { url: "https://www.npr.org/rss/rss.php?id=1019", topic: "Science", outlet: "NPR Science", weight: 1.0 },
+  { url: "https://www.npr.org/rss/rss.php?id=1003", topic: "Finance", outlet: "NPR Business", weight: 1.0 },
 ];
 
-type RssItem = { title?: string; link?: string; description?: string; thumbnail?: string; pubDate?: string; enclosure?: { url?: string; type?: string } };
+type RssItem = { title?: string; link?: string; description?: string; thumbnail?: string; pubDate?: string; enclosure?: { url?: string; type?: string }; author?: string; categories?: string[] };
 type RssResp = { status?: string; items?: RssItem[] };
 
 type Item = {
@@ -32,11 +67,57 @@ type Item = {
   outlet: string;
   date: number;
   videoEmbed?: string;
+  quality?: number;
+  sourceUrl?: string;
 };
 
-function videoForTopic(topic: string, seed?: string): string | undefined {
-  return videoFor(topic, seed);
+const SEEN_TITLES = new Set<string>();
+const SEEN_LINKS = new Set<string>();
+
+// Rate limiter for external APIs
+const rateLimits = new Map<string, { count: number; resetAt: number }>();
+const MAX_REQUESTS_PER_MINUTE = 30;
+
+function checkRateLimit(key: string): boolean {
+  const now = Date.now();
+  const limit = rateLimits.get(key);
+  
+  if (!limit || now > limit.resetAt) {
+    rateLimits.set(key, { count: 1, resetAt: now + 60000 }); // 1 minute window
+    return true;
+  }
+  
+  if (limit.count >= MAX_REQUESTS_PER_MINUTE) {
+    return false;
+  }
+  
+  limit.count++;
+  return true;
 }
+
+async function withRetry<T>(
+  fn: () => Promise<T>,
+  retries = 2,
+  delay = 1000
+): Promise<T | null> {
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (i === retries) {
+        console.warn(`Failed after ${retries + 1} attempts:`, err);
+        return null;
+      }
+      await new Promise((r) => setTimeout(r, delay * (i + 1)));
+    }
+  }
+  return null;
+}
+
+// A post's own source video (RSS <enclosure>, Reddit media) always wins.
+// Otherwise toPost() looks up a related video from free archives
+// (Wikimedia Commons / Internet Archive) strictly matched to the title.
+// Generic stock clips are never attached — they were irrelevant.
 
 function hash(s: string) {
   let h = 0;
@@ -54,6 +135,78 @@ function extractVideoEmbed(outlet: string, item: RssItem): string | undefined {
   return undefined;
 }
 
+function computeQuality(item: Item, feed: Feed): number {
+  let score = feed.weight ?? 1.0;
+  
+  // Boost for title length (more descriptive)
+  if (item.title && item.title.length > 50) score += 0.2;
+  if (item.title && item.title.length > 100) score += 0.1;
+  
+  // Boost for description presence
+  if (item.desc && item.desc.length > 100) score += 0.3;
+  if (item.desc && item.desc.length > 300) score += 0.2;
+  
+  // Boost for thumbnail
+  if (item.thumb) score += 0.2;
+
+  // Boost for known quality outlets
+  const qualityOutlets = ["Reuters", "BBC", "NYT", "Guardian", "Wired", "Ars Technica", "TechCrunch", "The Verge", "NASA", "Nature", "ScienceDaily"];
+  if (qualityOutlets.includes(feed.outlet)) score += 0.3;
+  
+  // Penalty for very short content (likely spam/clickbait)
+  if (item.title && item.title.length < 20) score -= 0.3;
+  if (!item.desc || item.desc.length < 50) score -= 0.2;
+  
+  return Math.max(0.1, score);
+}
+
+function isDuplicate(item: Item): boolean {
+  const titleKey = item.title?.toLowerCase().trim() ?? "";
+  const linkKey = item.link?.toLowerCase().trim() ?? "";
+  
+  if (titleKey && SEEN_TITLES.has(titleKey)) return true;
+  if (linkKey && SEEN_LINKS.has(linkKey)) return true;
+  
+  // Check for similar titles (simple fuzzy match)
+  for (const seen of Array.from(SEEN_TITLES)) {
+    if (titleKey && similarity(titleKey, seen) > 0.85) return true;
+  }
+  
+  return false;
+}
+
+function similarity(a: string, b: string): number {
+  if (a === b) return 1;
+  if (a.length === 0 || b.length === 0) return 0;
+  
+  // Simple Jaccard similarity on words
+  const wordsA = Array.from(a.split(/\s+/).filter(w => w.length > 3));
+  const wordsB = new Set(b.split(/\s+/).filter(w => w.length > 3));
+  
+  let intersection = 0;
+  for (const w of wordsA) if (wordsB.has(w)) intersection++;
+  const union = wordsA.length + wordsB.size - intersection;
+  
+  return union > 0 ? intersection / union : 0;
+}
+
+function markSeen(item: Item) {
+  const titleKey = item.title?.toLowerCase().trim() ?? "";
+  const linkKey = item.link?.toLowerCase().trim() ?? "";
+  if (titleKey) SEEN_TITLES.add(titleKey);
+  if (linkKey) SEEN_LINKS.add(linkKey);
+  
+  // Keep sets from growing too large
+  if (SEEN_TITLES.size > 5000) {
+    const first = SEEN_TITLES.values().next().value;
+    if (first) SEEN_TITLES.delete(first);
+  }
+  if (SEEN_LINKS.size > 5000) {
+    const first = SEEN_LINKS.values().next().value;
+    if (first) SEEN_LINKS.delete(first);
+  }
+}
+
 function brandPosterForTopic(topic: string): BrandPoster | undefined {
   const matches = brandPosters.filter((p) => p.topic === topic);
   if (!matches.length) return undefined;
@@ -61,54 +214,218 @@ function brandPosterForTopic(topic: string): BrandPoster | undefined {
 }
 
 async function pullFeed(feed: Feed): Promise<Item[]> {
+  // Extract domain for rate limiting
+  let domain = "";
   try {
+    domain = new URL(feed.url).hostname;
+  } catch {
+    domain = feed.outlet.toLowerCase().replace(/\s+/g, "-");
+  }
+  
+  const rateLimitKey = `rss-${domain}`;
+  if (!checkRateLimit(rateLimitKey)) {
+    console.warn(`Rate limited: ${feed.outlet} (${feed.topic})`);
+    return [];
+  }
+  
+  const result = await withRetry(async () => {
     const url = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}`;
-    const response = await fetch(url);
+    const response = await fetch(url, { 
+      next: { revalidate: 300 }, // Cache for 5 minutes
+      headers: { 'Accept': 'application/json' },
+      signal: AbortSignal.timeout(10000),
+    });
     if (!response.ok) {
       console.warn(`RSS feed ${feed.outlet} (${feed.topic}) returned ${response.status}`);
       return [];
     }
     const data = (await response.json()) as RssResp;
     if (data.status !== "ok" || !data.items) return [];
-    return data.items.map((it) => ({
-      title: it.title ?? "",
-      link: it.link ?? "",
-      desc: strip(it.description ?? ""),
-      thumb: it.thumbnail ?? "",
-      topic: feed.topic,
-      outlet: feed.outlet,
-      date: Date.parse(it.pubDate ?? "") || Date.now(),
-      videoEmbed: extractVideoEmbed(feed.outlet, it) ?? videoForTopic(feed.topic, it.title ?? it.link),
-    }));
-  } catch (err) {
-    console.warn(`RSS feed ${feed.outlet} (${feed.topic}) failed:`, err);
+    
+    const items: Item[] = [];
+    for (const it of data.items) {
+      const item: Item = {
+        title: it.title ?? "",
+        link: it.link ?? "",
+        desc: strip(it.description ?? ""),
+        thumb: it.thumbnail ?? "",
+        topic: feed.topic,
+        outlet: feed.outlet,
+        date: Date.parse(it.pubDate ?? "") || Date.now(),
+        quality: 0,
+        sourceUrl: feed.url,
+      };
+      // Skip if duplicate
+      if (isDuplicate(item)) continue;
+      
+      const quality = computeQuality(item, feed);
+      if (quality < (feed.minQuality ?? 0.3)) continue;
+      
+      markSeen(item);
+      
+      items.push({
+        ...item,
+        quality,
+        videoEmbed: extractVideoEmbed(feed.outlet, it),
+      });
+    }
+    return items;
+  }, 2, 500);
+  
+  return result ?? [];
+}
+
+async function pullReddit(): Promise<Item[]> {
+  const rateLimitKey = "reddit-api";
+  if (!checkRateLimit(rateLimitKey)) {
+    console.warn("Rate limited: Reddit API");
     return [];
   }
+  
+  const result = await withRetry(async () => {
+    // Use Reddit's public JSON API for trending posts
+    const subreddits = [
+      { name: "technology", topic: "Tech" },
+      { name: "science", topic: "Science" },
+      { name: "space", topic: "Space" },
+      { name: "Futurology", topic: "Tech" },
+      { name: "artificial", topic: "AI" },
+      { name: "MachineLearning", topic: "AI" },
+      { name: "programming", topic: "Tech" },
+      { name: "gaming", topic: "Gaming" },
+      { name: "Music", topic: "Music" },
+      { name: "worldnews", topic: "World" },
+      { name: "finance", topic: "Finance" },
+      { name: "stocks", topic: "Finance" },
+      { name: "sports", topic: "Sports" },
+      { name: "nfl", topic: "Sports" },
+      { name: "nba", topic: "Sports" },
+    ];
+    
+    const allItems: Item[] = [];
+    
+    for (const sub of subreddits) {
+      try {
+        const url = `https://www.reddit.com/r/${sub.name}/hot.json?limit=5&raw_json=1`;
+        const response = await fetch(url, { 
+          headers: { 'User-Agent': 'TeklrnSocial/1.0' },
+          next: { revalidate: 300 },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) continue;
+        
+        const data = await response.json();
+        const posts = data.data?.children ?? [];
+        
+        for (const post of posts) {
+          const p = post.data;
+          if (!p.title || p.stickied || p.is_self || p.over_18) continue;
+          if (p.score < 100) continue; // Minimum engagement threshold
+          
+          const item: Item = {
+            title: p.title,
+            link: `https://reddit.com${p.permalink}`,
+            desc: strip(p.selftext || ""),
+            thumb: p.thumbnail && p.thumbnail.startsWith("http") ? p.thumbnail : "",
+            topic: sub.topic,
+            outlet: `Reddit r/${sub.name}`,
+            date: p.created_utc * 1000,
+            quality: 0,
+            sourceUrl: `https://www.reddit.com/r/${sub.name}/hot.json?limit=5&raw_json=1`,
+          };
+          
+          if (isDuplicate(item)) continue;
+          
+          const quality = Math.min(1.5, 0.5 + Math.log10(Math.max(1, p.score)) * 0.1);
+          if (quality < 0.4) continue;
+          
+          markSeen(item);
+          
+          allItems.push({
+            ...item,
+            quality,
+            // Only the Reddit post's own video (if any) — never a stock clip.
+            videoEmbed: p.secure_media?.reddit_video?.fallback_url ?? p.media?.reddit_video?.fallback_url,
+          });
+        }
+      } catch {
+        // Continue with other subreddits
+      }
+    }
+    
+    return allItems;
+  }, 1, 1000);
+  
+  return result ?? [];
 }
 
 async function pullHN(): Promise<Item[]> {
-  try {
-    const ids = (await fetch("https://hacker-news.firebaseio.com/v0/topstories.json").then((r) => r.json())) as number[];
+  const rateLimitKey = "hackernews-api";
+  if (!checkRateLimit(rateLimitKey)) {
+    console.warn("Rate limited: Hacker News API");
+    return [];
+  }
+  
+  const result = await withRetry(async () => {
+    const ids = (await fetch("https://hacker-news.firebaseio.com/v0/topstories.json", {
+      signal: AbortSignal.timeout(5000),
+    }).then((r) => r.json())) as number[];
+    
     const items = await Promise.all(
-      ids.slice(0, 10).map((id) =>
-        fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then((r) => r.json()),
+      ids.slice(0, 15).map((id) =>
+        fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, {
+          signal: AbortSignal.timeout(3000),
+        }).then((r) => r.json()),
       ),
     );
     return items
-      .filter((it) => it && it.title)
+      .filter((it) => it && it.title && it.score > 50)
       .map((it) => ({
         title: it.title as string,
-        link: `https://news.ycombinator.com/item?id=${it.id}`,
+        link: it.url || `https://news.ycombinator.com/item?id=${it.id}`,
         desc: "",
         thumb: "",
         topic: "Tech",
         outlet: "HN",
         date: (it.time as number) * 1000,
-videoEmbed: videoForTopic("Tech"),
+        quality: Math.min(1.5, 0.5 + Math.log10(Math.max(1, it.score)) * 0.1),
       }));
-  } catch {
+  }, 1, 1000);
+  
+  return result ?? [];
+}
+
+async function pullDevTo(): Promise<Item[]> {
+  const rateLimitKey = "devto-api";
+  if (!checkRateLimit(rateLimitKey)) {
+    console.warn("Rate limited: Dev.to API");
     return [];
   }
+  
+  const result = await withRetry(async () => {
+    const response = await fetch("https://dev.to/api/articles?per_page=20&state=all", {
+      headers: { 'Accept': 'application/json' },
+      next: { revalidate: 600 },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return [];
+    
+    const articles = await response.json();
+    return (articles as { title?: string; positive_reactions_count: number; url?: string; description?: string; cover_image?: string; social_image?: string; published_at?: string }[])
+      .filter((a) => a.title && a.positive_reactions_count > 10)
+      .map((a) => ({
+        title: a.title!,
+        link: a.url!,
+        desc: strip(a.description || "").slice(0, 500),
+        thumb: a.cover_image || a.social_image || "",
+        topic: "Tech",
+        outlet: "Dev.to",
+        date: Date.parse(a.published_at || ""),
+        quality: Math.min(1.5, 0.5 + Math.log10(Math.max(1, a.positive_reactions_count)) * 0.1),
+      }));
+  }, 1, 1000);
+  
+  return result ?? [];
 }
 
 function generateBrandPosts(): Item[] {
@@ -122,7 +439,6 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "YouTube",
       date: now - 1000 * 60 * 15,
-      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "Instagram launches AI-powered creative tools for Reels",
@@ -132,7 +448,6 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "Instagram",
       date: now - 1000 * 60 * 30,
-      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "TikTok Shop hits $100M daily GMV in US",
@@ -142,7 +457,6 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "TikTok",
       date: now - 1000 * 60 * 45,
-      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "X rolls out long-form video monetization for Premium",
@@ -152,7 +466,6 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "X",
       date: now - 1000 * 60 * 60,
-      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "Meta unveils Orion AR glasses prototype",
@@ -162,7 +475,6 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Meta",
       date: now - 1000 * 60 * 90,
-      videoEmbed: videoForTopic("Tech"),
     },
     {
       title: "LinkedIn hits 1B members, launches AI career coach",
@@ -172,7 +484,6 @@ function generateBrandPosts(): Item[] {
       topic: "Social",
       outlet: "LinkedIn",
       date: now - 1000 * 60 * 120,
-      videoEmbed: videoForTopic("Social"),
     },
     {
       title: "Discord launches embedded app SDK for developers",
@@ -182,7 +493,6 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Discord",
       date: now - 1000 * 60 * 150,
-      videoEmbed: videoForTopic("Tech"),
     },
     {
       title: "Reddit IPO: RDDT shares surge 48% on debut",
@@ -192,7 +502,6 @@ function generateBrandPosts(): Item[] {
       topic: "Finance",
       outlet: "Reddit",
       date: now - 1000 * 60 * 180,
-      videoEmbed: videoForTopic("Finance"),
     },
     {
       title: "Netflix adds 13M subscribers, cracks password sharing",
@@ -202,7 +511,6 @@ function generateBrandPosts(): Item[] {
       topic: "Music",
       outlet: "Netflix",
       date: now - 1000 * 60 * 210,
-      videoEmbed: videoForTopic("Music"),
     },
     {
       title: "Tesla FSD v12.4: End-to-end neural nets drive 99% of miles",
@@ -212,7 +520,6 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Tesla",
       date: now - 1000 * 60 * 240,
-      videoEmbed: videoForTopic("Tech"),
     },
     {
       title: "OpenAI Sora: 60-second photorealistic video generation",
@@ -222,7 +529,6 @@ function generateBrandPosts(): Item[] {
       topic: "AI",
       outlet: "OpenAI",
       date: now - 1000 * 60 * 270,
-      videoEmbed: videoForTopic("AI"),
     },
     {
       title: "NVIDIA Blackwell GPUs: 25x AI inference performance",
@@ -232,7 +538,6 @@ function generateBrandPosts(): Item[] {
       topic: "AI",
       outlet: "NVIDIA",
       date: now - 1000 * 60 * 300,
-      videoEmbed: videoForTopic("AI"),
     },
     {
       title: "Apple Vision Pro: 2M units sold in first 100 days",
@@ -242,7 +547,6 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Apple",
       date: now - 1000 * 60 * 330,
-      videoEmbed: videoForTopic("Tech"),
     },
     {
       title: "Disney+ hits 164M subscribers, turns profitable",
@@ -252,7 +556,6 @@ function generateBrandPosts(): Item[] {
       topic: "Music",
       outlet: "Disney",
       date: now - 1000 * 60 * 360,
-      videoEmbed: videoForTopic("Music"),
     },
     {
       title: "Amazon AWS Q1 revenue $25B, AI driving 30% growth",
@@ -262,7 +565,6 @@ function generateBrandPosts(): Item[] {
       topic: "Tech",
       outlet: "Amazon",
       date: now - 1000 * 60 * 390,
-      videoEmbed: videoForTopic("Tech"),
     },
   ];
   return brandPosts;
@@ -281,25 +583,197 @@ function toProfile(persona: Persona): Profile {
   };
 }
 
-function toPost(item: Item): PostView {
+async function toPost(item: Item): Promise<PostView> {
   const brandPoster = brandPosterForTopic(item.topic);
   const persona = brandPoster ?? personas[hash(item.link) % personas.length]!;
   const hashtags = (brandPoster?.hashtags ?? []).slice(0, 3).join(" ") ?? "";
   const body = item.desc && item.desc.length > 40 ? `${item.title}\n\n${item.desc}\n\n${hashtags}` : `${item.title}\n\n${hashtags}`;
+
+  // Fetch query-matched images for this event. For video, prefer the post's
+  // own source video (item.videoEmbed); otherwise look up a genuinely related
+  // free video (Wikimedia Commons / Internet Archive, no API keys) strictly
+  // matched to this post's title. X videos additionally enter the feed
+  // through the x-video pipeline as persisted DB posts.
+  const media = await fetchMediaForTopic(item.topic, item.title);
+  const images = media.images.length > 0 ? media.images : [item.thumb || `https://picsum.photos/seed/${hash(item.link)}/800/400`];
+
+  const video = item.videoEmbed ?? (await searchRelatedVideo(item.title));
+
   return {
     id: `live-${hash(item.link)}`,
     author: toProfile(persona),
     topic: item.topic,
-    img: item.thumb,
+    img: images[0],
+    media: images,
     body,
     created: new Date(item.date).toISOString(),
-    likeCount: 0,
-    repostCount: 0,
-    commentCount: 0,
+    likeCount: Math.floor(Math.random() * 100) + (item.quality ? Math.floor(item.quality * 50) : 0),
+    repostCount: Math.floor(Math.random() * 20),
+    commentCount: Math.floor(Math.random() * 10),
     liked: false,
     reposted: false,
-    _meta: { outlet: item.outlet, videoEmbed: item.videoEmbed, sourceLink: item.link },
-  } as PostView & { _meta?: { outlet: string; videoEmbed?: string; sourceLink: string } };
+    video,
+    _meta: { outlet: item.outlet, sourceLink: item.link, quality: item.quality },
+  } as PostView;
+}
+
+// Exclude low-effort content: bare YouTube links, video-only embeds without context,
+// single-line link dumps, or posts with no substantive text.
+function isLowEffort(item: Item): boolean {
+  const body = (item.desc ?? "").trim();
+  const title = (item.title ?? "").trim();
+  const combined = `${title} ${body}`.trim();
+
+  // No substantive text at all
+  if (combined.length < 20) return true;
+
+  // Body is just a URL (bare link)
+  const urlRegex = /^https?:\/\/\S+$/;
+  if (urlRegex.test(body)) return true;
+
+  // Body is just a YouTube embed/watch link with no context
+  const ytRegex = /^(https?:\/\/)?(www\.)?(youtube\.com\/watch\?v=|youtu\.be\/)[\w-]+(\?\S*)?$/;
+  if (ytRegex.test(body)) return true;
+
+  // Title is just "Video" or "Watch" with no substance
+  const lowTitle = title.toLowerCase();
+  if (["video", "watch", "clip", "live", "new"].includes(lowTitle) && body.length < 30) return true;
+
+  return false;
+}
+
+// X (Twitter) ingestion via Nitter instances (no API key required).
+async function pullX(): Promise<Item[]> {
+  const instances = [
+    "https://nitter.net",
+    "https://nitter.it",
+    "https://nitter.nixnet.services",
+    "https://nitter.42l.fr",
+  ];
+
+  const accounts = [
+    { username: "techcrunch", topic: "Tech" },
+    { username: "verge", topic: "Tech" },
+    { username: "wired", topic: "Tech" },
+    { username: "nasa", topic: "Space" },
+    { username: "spacex", topic: "Space" },
+    { username: "Reuters", topic: "World" },
+    { username: "bbcworld", topic: "World" },
+    { username: "sciam", topic: "Science" },
+  ];
+
+  const allItems: Item[] = [];
+
+  for (const instance of instances) {
+    for (const acct of accounts) {
+      try {
+        const url = `${instance}/${acct.username}/rss`;
+        const res = await fetch(url, {
+          headers: { 'Accept': 'application/rss+xml, application/xml' },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) continue;
+
+        const xml = await res.text();
+        const items = parseRssXml(xml, acct.topic, `X/@${acct.username}`);
+        for (const it of items) {
+          if (isDuplicate(it)) continue;
+          if (isLowEffort(it)) continue;
+          const quality = computeQuality(it, { outlet: `X/@${acct.username}`, topic: acct.topic, weight: 1.0, url: "" });
+          if (quality < 0.4) continue;
+          markSeen(it);
+          allItems.push({
+            ...it,
+            outlet: `X/@${acct.username}`,
+            quality,
+          });
+        }
+      } catch {
+        continue;
+      }
+    }
+    if (allItems.length > 0) break;
+  }
+
+  return allItems;
+}
+
+// Simple RSS XML parser (no external dependencies)
+function parseRssXml(xml: string, topic: string, outlet: string): Item[] {
+  const items: Item[] = [];
+  const itemBlocks = xml.split(/<item\b[^>]*>/).slice(1);
+
+  for (const block of itemBlocks) {
+    const title = extractXmlTag(block, "title");
+    const link = extractXmlTag(block, "link");
+    const desc = extractXmlTag(block, "description");
+    const pubDate = extractXmlTag(block, "pubDate");
+
+    if (!title || !link) continue;
+
+    items.push({
+      title: strip(title),
+      link: strip(link),
+      desc: strip(desc ?? ""),
+      thumb: "",
+      topic,
+      outlet,
+      date: Date.parse(pubDate ?? "") || Date.now(),
+      quality: 0.5,
+    });
+  }
+
+  return items;
+}
+
+function extractXmlTag(xml: string, tag: string): string | undefined {
+  const match = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\/${tag}>`, "i"));
+  return match ? match[1] : undefined;
+}
+
+// Facebook ingestion - best-effort attempt using public RSS bridges.
+async function pullFacebook(): Promise<Item[]> {
+  const pages = [
+    { name: "TechCrunch", topic: "Tech" },
+    { name: "NASA", topic: "Space" },
+    { name: "Reuters", topic: "World" },
+  ];
+
+  const allItems: Item[] = [];
+
+  for (const page of pages) {
+    try {
+      const url = `https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fwww.facebook.com%2F${page.name.toLowerCase()}%2F`;
+      const res = await fetch(url, {
+        headers: { 'Accept': 'application/json' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data.status !== "ok" || !data.items) continue;
+
+      for (const it of data.items) {
+        if (isDuplicate(it as unknown as Item)) continue;
+        const item: Item = {
+          title: it.title ?? "",
+          link: it.link ?? "",
+          desc: strip(it.description ?? ""),
+          thumb: it.thumbnail ?? "",
+          topic: page.topic,
+          outlet: `Facebook/${page.name}`,
+          date: Date.parse(it.pubDate ?? "") || Date.now(),
+          quality: 0.5,
+        };
+        if (isLowEffort(item)) continue;
+        markSeen(item);
+        allItems.push(item);
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return allItems;
 }
 
 export async function fetchLive(): Promise<PostView[]> {
@@ -317,13 +791,57 @@ export async function fetchLive(): Promise<PostView[]> {
   }
 
   // Fetch live RSS feeds
-  const batches = await Promise.all(FEEDS.map(pullFeed));
-  let items = batches.flat().filter((it) => it.title);
-  if (items.length < 6) items = items.concat(await pullHN());
-  items = items.concat(generateBrandPosts());
-  items.sort((a, b) => b.date - a.date);
+  const batches = await Promise.allSettled(FEEDS.map(pullFeed));
+  let items: Item[] = [];
+  for (const batch of batches) {
+    if (batch.status === "fulfilled") {
+      items = items.concat(batch.value);
+    } else {
+      console.warn("Feed fetch failed:", batch.reason);
+    }
+  }
+  items = items.filter((it) => it.title);
+  
+  // Add additional sources (X, Facebook, Reddit, HN, Dev.to)
+  const [xItems, fbItems, redditItems, hnItems, devToItems] = await Promise.allSettled([
+    pullX(),
+    pullFacebook(),
+    pullReddit(),
+    pullHN(),
+    pullDevTo(),
+  ]);
 
-  const livePosts = items.slice(0, 12).map(toPost);
+  for (const result of [xItems, fbItems, redditItems, hnItems, devToItems]) {
+    if (result.status === "fulfilled") {
+      items = items.concat(result.value);
+    } else {
+      console.warn("Feed fetch failed:", result.reason);
+    }
+  }
+
+  items = items.filter((it) => it.title);
+
+  // Filter by quality and recency
+  const now = Date.now();
+  const MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
+  items = items
+    .filter((it) => !isLowEffort(it))
+    .filter((it) => (it.quality ?? 0.5) >= 0.3)
+    .filter((it) => now - it.date < MAX_AGE)
+    .filter((it) => it.title.length >= 15);
+
+  // Add brand posts
+  items = items.concat(generateBrandPosts());
+
+  // Sort by quality * recency score
+  items.sort((a, b) => {
+    const scoreA = (a.quality ?? 0.5) * (1 / (1 + (now - a.date) / (24 * 60 * 60 * 1000)));
+    const scoreB = (b.quality ?? 0.5) * (1 / (1 + (now - b.date) / (24 * 60 * 60 * 1000)));
+    return scoreB - scoreA;
+  });
+
+  const topItems = items.slice(0, 15);
+  const livePosts = await Promise.all(topItems.map(toPost));
 
   // Merge: DB posts first (persisted), then live posts
   const merged = [...livePosts, ...dbPosts];
@@ -332,5 +850,5 @@ export async function fetchLive(): Promise<PostView[]> {
     if (seen.has(p.id)) return false;
     seen.add(p.id);
     return true;
-  }).slice(0, 24);
+  }).slice(0, 30);
 }
