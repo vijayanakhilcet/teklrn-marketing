@@ -63,9 +63,10 @@ export async function resolveImage(topic: string): Promise<string> {
 
 // High-resolution fallback stock images per topic (no API key required).
 // NOTE: there is deliberately no stock *video* pool. A post only carries a
-// video when the video comes from the post's own source (RSS enclosure,
-// the original X post via the x-video pipeline, or a video_url stored on
-// the post row) — never a generic/seeded clip.
+// video when the video comes from the post's own source (RSS enclosure, the
+// linked news article's embedded video — see /api/social/article-video —
+// Reddit's own media, or a video_url stored on the post row) — never a
+// generic/seeded clip.
 const STOCK_IMAGES: Record<string, string[]> = {
   AI: [
     "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&q=80",

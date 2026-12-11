@@ -13,8 +13,8 @@ export const supabase: SupabaseClient | null = configured
 let serverClient: SupabaseClient | null | undefined;
 
 /**
- * Server/CLI client: uses SUPABASE_SERVICE_ROLE_KEY when set (bypasses RLS
- * for trusted server-side writes such as the x-video workflows), otherwise
+ * Server-side client: uses SUPABASE_SERVICE_ROLE_KEY when set (bypasses RLS
+ * for trusted server-side writes), otherwise
  * falls back to the anon client. Never call from client components with
  * intent to expose the key — in the browser the env var is undefined and
  * this simply returns the anon client.

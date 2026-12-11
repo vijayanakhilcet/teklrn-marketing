@@ -1,6 +1,7 @@
 import { personas, brandPosters, type Persona, type BrandPoster } from "@/app/social/data";
 import type { PostView, Profile } from "@/lib/social-store";
 import { fetchMediaForTopic, searchRelatedVideo } from "@/app/social/images";
+import { extractVideoFromHtml } from "@/lib/article-video";
 
 type Feed = { url: string; topic: string; outlet: string; weight?: number; minQuality?: number };
 
@@ -55,7 +56,7 @@ const FEEDS: Feed[] = [
   { url: "https://www.npr.org/rss/rss.php?id=1003", topic: "Finance", outlet: "NPR Business", weight: 1.0 },
 ];
 
-type RssItem = { title?: string; link?: string; description?: string; thumbnail?: string; pubDate?: string; enclosure?: { url?: string; type?: string }; author?: string; categories?: string[] };
+type RssItem = { title?: string; link?: string; description?: string; content?: string; thumbnail?: string; pubDate?: string; enclosure?: { url?: string; type?: string }; author?: string; categories?: string[] };
 type RssResp = { status?: string; items?: RssItem[] };
 
 type Item = {
@@ -114,10 +115,14 @@ async function withRetry<T>(
   return null;
 }
 
-// A post's own source video (RSS <enclosure>, Reddit media) always wins.
-// Otherwise toPost() looks up a related video from free archives
-// (Wikimedia Commons / Internet Archive) strictly matched to the title.
-// Generic stock clips are never attached — they were irrelevant.
+// A post's own source video always wins, in order:
+//   1. RSS <enclosure> or a player embedded in the feed item HTML
+//   2. the video embedded in the linked news article page (fetched
+//      server-side via /api/social/article-video — see enrichArticleVideos)
+//   3. (Reddit posts) the Reddit post's own media
+// Only if none of those exist does toPost() look up a related video from
+// free archives (Wikimedia Commons / Internet Archive) strictly matched to
+// the title. Generic stock clips are never attached — they were irrelevant.
 
 function hash(s: string) {
   let h = 0;
@@ -129,10 +134,13 @@ function strip(html: string) {
   return html.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 }
 
-function extractVideoEmbed(outlet: string, item: RssItem): string | undefined {
+function extractVideoEmbed(item: RssItem): string | undefined {
   const enc = item.enclosure;
   if (enc?.url && enc.type?.startsWith("video/")) return enc.url;
-  return undefined;
+  // News feeds often embed the article's player (YouTube/Vimeo/direct MP4)
+  // in the item HTML — run the article extractor over it.
+  const html = `${item.description ?? ""}\n${item.content ?? ""}`;
+  return extractVideoFromHtml(html) ?? undefined;
 }
 
 function computeQuality(item: Item, feed: Feed): number {
@@ -266,7 +274,7 @@ async function pullFeed(feed: Feed): Promise<Item[]> {
       items.push({
         ...item,
         quality,
-        videoEmbed: extractVideoEmbed(feed.outlet, it),
+        videoEmbed: extractVideoEmbed(it),
       });
     }
     return items;
@@ -459,15 +467,6 @@ function generateBrandPosts(): Item[] {
       date: now - 1000 * 60 * 45,
     },
     {
-      title: "X rolls out long-form video monetization for Premium",
-      link: "https://blog.x.com/en_us/topics/product/2024/video-monetization",
-      desc: "Creators can now earn ad revenue on videos up to 3 hours. Part of X's push to become a 'video-first' platform competing with YouTube.",
-      thumb: "",
-      topic: "Social",
-      outlet: "X",
-      date: now - 1000 * 60 * 60,
-    },
-    {
       title: "Meta unveils Orion AR glasses prototype",
       link: "https://about.facebook.com/realitylabs/orion-ar-glasses",
       desc: "First true augmented reality glasses with holographic displays. Weighs 98g, 70° FOV, neural wristband control. Dev kits shipping 2025.",
@@ -590,10 +589,10 @@ async function toPost(item: Item): Promise<PostView> {
   const body = item.desc && item.desc.length > 40 ? `${item.title}\n\n${item.desc}\n\n${hashtags}` : `${item.title}\n\n${hashtags}`;
 
   // Fetch query-matched images for this event. For video, prefer the post's
-  // own source video (item.videoEmbed); otherwise look up a genuinely related
-  // free video (Wikimedia Commons / Internet Archive, no API keys) strictly
-  // matched to this post's title. X videos additionally enter the feed
-  // through the x-video pipeline as persisted DB posts.
+  // own source video (item.videoEmbed: RSS enclosure/embed, the linked news
+  // article page's embedded video, or Reddit's own media); otherwise look
+  // up a genuinely related free video (Wikimedia Commons / Internet
+  // Archive, no API keys) strictly matched to this post's title.
   const media = await fetchMediaForTopic(item.topic, item.title);
   const images = media.images.length > 0 ? media.images : [item.thumb || `https://picsum.photos/seed/${hash(item.link)}/800/400`];
 
@@ -642,93 +641,45 @@ function isLowEffort(item: Item): boolean {
   return false;
 }
 
-// X (Twitter) ingestion via Nitter instances (no API key required).
-async function pullX(): Promise<Item[]> {
-  const instances = [
-    "https://nitter.net",
-    "https://nitter.it",
-    "https://nitter.nixnet.services",
-    "https://nitter.42l.fr",
-  ];
+// Fetch each linked news article FROM THE NEWS SITE (server-side, since
+// article pages block browser CORS) and attach the video embedded in that
+// article, when it has one. Results are cached per link for the session:
+// the same article URL is never refetched, and articles without a video
+// are remembered too (null) so the lookup happens only once.
+const articleVideoCache = new Map<string, string | null>();
 
-  const accounts = [
-    { username: "techcrunch", topic: "Tech" },
-    { username: "verge", topic: "Tech" },
-    { username: "wired", topic: "Tech" },
-    { username: "nasa", topic: "Space" },
-    { username: "spacex", topic: "Space" },
-    { username: "Reuters", topic: "World" },
-    { username: "bbcworld", topic: "World" },
-    { username: "sciam", topic: "Science" },
-  ];
-
-  const allItems: Item[] = [];
-
-  for (const instance of instances) {
-    for (const acct of accounts) {
-      try {
-        const url = `${instance}/${acct.username}/rss`;
-        const res = await fetch(url, {
-          headers: { 'Accept': 'application/rss+xml, application/xml' },
-          signal: AbortSignal.timeout(8000),
-        });
-        if (!res.ok) continue;
-
-        const xml = await res.text();
-        const items = parseRssXml(xml, acct.topic, `X/@${acct.username}`);
-        for (const it of items) {
-          if (isDuplicate(it)) continue;
-          if (isLowEffort(it)) continue;
-          const quality = computeQuality(it, { outlet: `X/@${acct.username}`, topic: acct.topic, weight: 1.0, url: "" });
-          if (quality < 0.4) continue;
-          markSeen(it);
-          allItems.push({
-            ...it,
-            outlet: `X/@${acct.username}`,
-            quality,
-          });
+async function enrichArticleVideos(items: Item[]): Promise<void> {
+  if (typeof window === "undefined") return; // browser-only enhancement
+  const brandLinks = new Set(generateBrandPosts().map((p) => p.link));
+  const targets = items.filter(
+    (it) => !it.videoEmbed && it.link.startsWith("http") && !brandLinks.has(it.link),
+  );
+  const missing = targets.filter((it) => !articleVideoCache.has(it.link));
+  if (missing.length) {
+    try {
+      const res = await fetch("/api/social/article-video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ urls: missing.slice(0, 20).map((it) => it.link) }),
+        signal: AbortSignal.timeout(30000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { videos?: Record<string, string | null> };
+        for (const [url, video] of Object.entries(data.videos ?? {})) {
+          articleVideoCache.set(url, video ?? null);
         }
-      } catch {
-        continue;
       }
+    } catch {
+      // Article lookup is best-effort; posts simply fall back as before.
     }
-    if (allItems.length > 0) break;
+    for (const it of missing) {
+      if (!articleVideoCache.has(it.link)) articleVideoCache.set(it.link, null);
+    }
   }
-
-  return allItems;
-}
-
-// Simple RSS XML parser (no external dependencies)
-function parseRssXml(xml: string, topic: string, outlet: string): Item[] {
-  const items: Item[] = [];
-  const itemBlocks = xml.split(/<item\b[^>]*>/).slice(1);
-
-  for (const block of itemBlocks) {
-    const title = extractXmlTag(block, "title");
-    const link = extractXmlTag(block, "link");
-    const desc = extractXmlTag(block, "description");
-    const pubDate = extractXmlTag(block, "pubDate");
-
-    if (!title || !link) continue;
-
-    items.push({
-      title: strip(title),
-      link: strip(link),
-      desc: strip(desc ?? ""),
-      thumb: "",
-      topic,
-      outlet,
-      date: Date.parse(pubDate ?? "") || Date.now(),
-      quality: 0.5,
-    });
+  for (const it of targets) {
+    const video = articleVideoCache.get(it.link);
+    if (video) it.videoEmbed = video;
   }
-
-  return items;
-}
-
-function extractXmlTag(xml: string, tag: string): string | undefined {
-  const match = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\/${tag}>`, "i"));
-  return match ? match[1] : undefined;
 }
 
 // Facebook ingestion - best-effort attempt using public RSS bridges.
@@ -802,16 +753,15 @@ export async function fetchLive(): Promise<PostView[]> {
   }
   items = items.filter((it) => it.title);
   
-  // Add additional sources (X, Facebook, Reddit, HN, Dev.to)
-  const [xItems, fbItems, redditItems, hnItems, devToItems] = await Promise.allSettled([
-    pullX(),
+  // Add additional sources (Facebook, Reddit, HN, Dev.to)
+  const [fbItems, redditItems, hnItems, devToItems] = await Promise.allSettled([
     pullFacebook(),
     pullReddit(),
     pullHN(),
     pullDevTo(),
   ]);
 
-  for (const result of [xItems, fbItems, redditItems, hnItems, devToItems]) {
+  for (const result of [fbItems, redditItems, hnItems, devToItems]) {
     if (result.status === "fulfilled") {
       items = items.concat(result.value);
     } else {
@@ -841,6 +791,11 @@ export async function fetchLive(): Promise<PostView[]> {
   });
 
   const topItems = items.slice(0, 15);
+
+  // Attach the video embedded in each linked news article itself
+  // (server-side fetch — article pages block browser CORS).
+  await enrichArticleVideos(topItems);
+
   const livePosts = await Promise.all(topItems.map(toPost));
 
   // Merge: DB posts first (persisted), then live posts

@@ -311,8 +311,9 @@ export async function POST(req: NextRequest) {
       const now = new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24 * 7).toISOString();
 
       // Generated brand posts carry no video: a video is only attached when
-      // it belongs to the post itself (see the x-video pipeline). Attaching
-      // stock/search videos here produced irrelevant clips on the feed.
+      // it belongs to the post itself (its own enclosure or the video
+      // embedded in its linked news article). Attaching stock/search
+      // videos here produced irrelevant clips on the feed.
       const videoUrl: string | null = null;
 
       const postData = {

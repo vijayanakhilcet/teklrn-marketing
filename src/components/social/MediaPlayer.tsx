@@ -13,6 +13,12 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const isYouTube = src.includes("youtube.com/embed") || src.includes("youtu.be");
+  // News articles embed videos via YouTube, Vimeo, or Dailymotion players —
+  // those render as iframes; everything else is a direct media file.
+  const isEmbed =
+    isYouTube ||
+    src.includes("player.vimeo.com") ||
+    (src.includes("dailymotion.com/embed") && src.includes("/embed/"));
 
   // Mount the player as the post approaches the viewport (saves bandwidth
   // for far-below posts). Note: do NOT call play() here — the <video> only
@@ -36,7 +42,7 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
   // attribute, which would otherwise make autoplay get rejected.
   useEffect(() => {
     if (!mounted) return;
-    if (isYouTube) {
+  if (isEmbed) {
       iframeRef.current?.addEventListener("load", () => {
         iframeRef.current?.contentWindow?.postMessage(
           '{"event":"command","func":"playVideo","args":""}',
@@ -49,12 +55,12 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
     if (!v) return;
     v.muted = true;
     v.play().catch(() => {});
-  }, [mounted, isYouTube, src]);
+  }, [mounted, isEmbed, isYouTube, src]);
 
   // Pause when scrolled far away (element stays mounted; cheap to keep).
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || isYouTube) return;
+    if (!el || isEmbed) return;
     const io = new IntersectionObserver(
       (entries) => {
         const v = videoRef.current;
@@ -69,7 +75,7 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [isYouTube]);
+  }, [isEmbed]);
 
   const outletLabel = (
     <span className="pointer-events-none absolute top-2 left-2 z-10 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white uppercase">

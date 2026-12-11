@@ -6,9 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "x-video": "tsx scripts/x-video.ts",
-    "x-video-browser": "tsx scripts/x-video-browser.ts"
+    "lint": "next lint"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
