@@ -318,13 +318,17 @@ async function commonsSearch(postKw: string[], queryTerms: string[]): Promise<st
     .filter((c) => c.strong)
     .sort((a, b) => {
       if (b.hits !== a.hits) return b.hits - a.hits;
+      // Prefer MP4: universally decodable. Many Commons WebMs (VP9) never
+      // play in Safari, which looks like a broken video.
       const aMp4 = a.info!.mime === "video/mp4" ? 1 : 0;
       const bMp4 = b.info!.mime === "video/mp4" ? 1 : 0;
       if (aMp4 !== bMp4) return bMp4 - aMp4;
-      // Prefer <=1080p and smaller files over 4K originals.
-      const aBig = (a.info!.width ?? 0) > 1920 ? 1 : 0;
-      const bBig = (b.info!.width ?? 0) > 1920 ? 1 : 0;
-      if (aBig !== bBig) return aBig - bBig;
+      // Then smaller renditions first (fast start): <=720p originals,
+      // then <=1080p; 4K originals are hundreds of MB and stall playback.
+      const rank = (w: number) => (w <= 1280 ? 0 : w <= 1920 ? 1 : 2);
+      const ra = rank(a.info!.width ?? 0);
+      const rb = rank(b.info!.width ?? 0);
+      if (ra !== rb) return ra - rb;
       return (a.info!.size ?? 0) - (b.info!.size ?? 0);
     });
   return scored[0]?.info?.url ?? null;
@@ -353,7 +357,9 @@ async function archiveVideo(postKw: string[]): Promise<string | null> {
   if (!mp4s.length) return null;
   const preferred =
     mp4s.find((f) => f.name!.includes("512kb") || /_512\./.test(f.name!)) ??
-    [...mp4s].sort((a, b) => Number(b.size ?? 0) - Number(a.size ?? 0)).find((f) => Number(f.size ?? 0) <= 250 * 1024 * 1024) ??
+    // Otherwise the smallest MP4 derivative (fast start; the full-size
+    // master file can be hundreds of MB / hours long).
+    [...mp4s].sort((a, b) => Number(a.size ?? 0) - Number(b.size ?? 0))[0] ??
     mp4s[0];
   return `https://archive.org/download/${best.identifier}/${encodeURIComponent(preferred!.name!)}`;
 }

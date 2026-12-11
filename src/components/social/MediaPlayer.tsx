@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type MediaPlayerProps = {
   src: string;
@@ -14,52 +14,65 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
   const [mounted, setMounted] = useState(false);
   const isYouTube = src.includes("youtube.com/embed") || src.includes("youtu.be");
 
-  const play = useCallback(() => {
-    if (isYouTube) {
-      iframeRef.current?.contentWindow?.postMessage(
-        '{"event":"command","func":"playVideo","args":""}',
-        "*",
-      );
-    } else {
-      videoRef.current?.play().catch(() => {});
-    }
-  }, [isYouTube]);
-
-  const pause = useCallback(() => {
-    if (isYouTube) {
-      iframeRef.current?.contentWindow?.postMessage(
-        '{"event":"command","func":"pauseVideo","args":""}',
-        "*",
-      );
-    } else {
-      videoRef.current?.pause();
-    }
-  }, [isYouTube]);
-
-  // Register with IntersectionObserver for auto play/pause on scroll
+  // Mount the player as the post approaches the viewport (saves bandwidth
+  // for far-below posts). Note: do NOT call play() here — the <video> only
+  // enters the DOM after `mounted` flips, so the effect below plays it.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-
     const io = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setMounted(true);
-            play();
-          } else {
-            pause();
-          }
-        }
+        if (entries.some((e) => e.isIntersecting)) setMounted(true);
       },
-      { rootMargin: "200px", threshold: 0.01 },
+      { rootMargin: "240px 0px", threshold: 0.01 },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [play, pause]);
+  }, []);
+
+  // Once the <video> exists in the DOM, start muted autoplay (allowed by
+  // browsers; the user can unmute via the native controls). Setting muted
+  // through the ref works around React not reliably applying the muted
+  // attribute, which would otherwise make autoplay get rejected.
+  useEffect(() => {
+    if (!mounted) return;
+    if (isYouTube) {
+      iframeRef.current?.addEventListener("load", () => {
+        iframeRef.current?.contentWindow?.postMessage(
+          '{"event":"command","func":"playVideo","args":""}',
+          "*",
+        );
+      });
+      return;
+    }
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = true;
+    v.play().catch(() => {});
+  }, [mounted, isYouTube, src]);
+
+  // Pause when scrolled far away (element stays mounted; cheap to keep).
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || isYouTube) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const v = videoRef.current;
+        if (!v) return;
+        if (entries.some((e) => e.isIntersecting)) {
+          v.play().catch(() => {});
+        } else {
+          v.pause();
+        }
+      },
+      { threshold: 0.05 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [isYouTube]);
 
   const outletLabel = (
-    <span className="pointer-events-none absolute top-2 left-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white uppercase">
+    <span className="pointer-events-none absolute top-2 left-2 z-10 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white uppercase">
       Video
     </span>
   );
@@ -103,9 +116,10 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
         ref={videoRef}
         src={src}
         muted
+        controls
         playsInline
-        preload="metadata"
-        className="h-full w-full object-cover"
+        preload="auto"
+        className="h-full w-full object-contain"
       />
     </div>
   );
