@@ -455,19 +455,7 @@ export default function RealFeed() {
                 </div>
               </div>
             </form>
-          ) : (
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 px-4 py-4 border-b border-white/10 bg-brand-blue/5">
-              <p className="text-gray-300 text-sm text-center sm:text-left">Sign in to post, comment, like, and follow.</p>
-              <div className="flex items-center gap-2">
-                <button onClick={() => openAuth("in")} className="rounded-full border border-white/20 text-white text-sm font-semibold px-4 py-1.5 hover:bg-white/10 transition-colors">
-                  Sign in
-                </button>
-                <button onClick={() => openAuth("up")} className="rounded-full bg-brand-blue text-white text-sm font-semibold px-5 py-1.5 hover:bg-brand-blueDark transition-colors">
-                  Sign up
-                </button>
-              </div>
-            </div>
-          )}
+          ) : null}
 
           {/* Hashtag filter active indicator */}
           {hashtagFilter && (

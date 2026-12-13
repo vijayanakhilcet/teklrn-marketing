@@ -1,6 +1,6 @@
 import { personas, brandPosters, type Persona, type BrandPoster } from "@/app/social/data";
 import type { PostView, Profile } from "@/lib/social-store";
-import { fetchMediaForTopic } from "@/app/social/images";
+import { fetchMediaForTopic, isHighResImage } from "@/app/social/images";
 import { extractVideoFromHtml } from "@/lib/article-video";
 
 type Feed = { url: string; topic: string; outlet: string; weight?: number; minQuality?: number };
@@ -594,14 +594,15 @@ async function toPost(item: Item): Promise<PostView> {
   // Video: ONLY the post's own source video (RSS enclosure/embed, the
   // linked news article's embedded video, or Reddit's own media). Archive/
   // stock lookups attached clips that did not match the post — removed.
-  // Images: the feed item's own thumbnail wins (fast + on-topic); the
-  // topic image resolver only runs when the item has none.
+  // Images: the feed item's own thumbnail wins when it is high-resolution
+  // (fast + on-topic); otherwise the topic image resolver runs (its
+  // sources are all requested at >=1600px).
   let images: string[];
-  if (item.thumb) {
+  if (item.thumb && isHighResImage(item.thumb)) {
     images = [item.thumb];
   } else {
     const media = await fetchMediaForTopic(item.topic, item.title);
-    images = media.images.length > 0 ? media.images : [`https://picsum.photos/seed/${hash(item.link)}/800/400`];
+    images = media.images.length > 0 ? media.images : [`https://picsum.photos/seed/${hash(item.link)}/1600/900`];
   }
 
   const video = item.videoEmbed ?? undefined;

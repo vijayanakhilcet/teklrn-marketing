@@ -7,28 +7,129 @@ type MediaPlayerProps = {
   className?: string;
 };
 
+// ---------------------------------------------------------------------------
+// Single-focus playback manager.
+//
+// ONE shared IntersectionObserver watches every mounted player. The player
+// with the largest visible fraction at/above FOCUS_RATIO becomes active and
+// plays immediately; every other player pauses. Hysteresis (KEEP_RATIO +
+// switch margin) prevents flapping while scrolling. Nothing plays before
+// it is (nearly) on screen, and at most one video is ever playing.
+// ---------------------------------------------------------------------------
+
+type PlayerEntry = {
+  id: number;
+  el: HTMLElement;
+  play: () => void;
+  pause: () => void;
+  ratio: number;
+};
+
+const FOCUS_RATIO = 0.35;
+const KEEP_RATIO = 0.2;
+const SWITCH_MARGIN = 0.15;
+
+const entries = new Map<number, PlayerEntry>();
+let observer: IntersectionObserver | null = null;
+let activeId: number | null = null;
+let nextPlayerId = 1;
+
+type TaggedElement = HTMLElement & { __playerId?: number };
+
+function decideFocus() {
+  const holder: { best: PlayerEntry | null } = { best: null };
+  entries.forEach((e) => {
+    const cur = holder.best;
+    if (e.ratio >= FOCUS_RATIO && (!cur || e.ratio > cur.ratio)) holder.best = e;
+  });
+  const bestEntry = holder.best;
+  const active = activeId != null ? entries.get(activeId) : undefined;
+  let chosen: PlayerEntry | null = bestEntry;
+  if (active && active.ratio >= KEEP_RATIO) {
+    if (!bestEntry || bestEntry.id === active.id || bestEntry.ratio <= active.ratio + SWITCH_MARGIN) {
+      chosen = active;
+    }
+  }
+
+  const chosenId = chosen ? chosen.id : null;
+  if (chosenId !== activeId) {
+    if (active) active.pause();
+    activeId = chosenId;
+    if (chosen) chosen.play();
+  }
+
+  // Exclusivity: silence everything else (covers manual starts too).
+  if (activeId != null) {
+    entries.forEach((e) => {
+      if (e.id !== activeId) e.pause();
+    });
+  }
+}
+
+function ensureObserver() {
+  if (observer || typeof IntersectionObserver === "undefined") return;
+  observer = new IntersectionObserver(
+    (records) => {
+      for (const r of records) {
+        const id = (r.target as TaggedElement).__playerId;
+        if (id == null) continue;
+        const entry = entries.get(id);
+        if (entry) entry.ratio = r.intersectionRatio;
+      }
+      decideFocus();
+    },
+    { threshold: [0, 0.15, 0.35, 0.55, 0.75, 1] },
+  );
+}
+
+function registerPlayer(el: HTMLElement, play: () => void, pause: () => void): number {
+  const id = nextPlayerId++;
+  entries.set(id, { id, el, play, pause, ratio: 0 });
+  (el as TaggedElement).__playerId = id;
+  ensureObserver();
+  observer?.observe(el);
+  return id;
+}
+
+function unregisterPlayer(id: number) {
+  const entry = entries.get(id);
+  if (!entry) return;
+  entry.pause();
+  observer?.unobserve(entry.el);
+  entries.delete(id);
+  if (activeId === id) {
+    activeId = null;
+    decideFocus();
+  }
+  if (entries.size === 0 && observer) {
+    observer.disconnect();
+    observer = null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+
 export default function MediaPlayer({ src, className }: MediaPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
+
   const isYouTube = src.includes("youtube.com/embed") || src.includes("youtu.be");
+  const isVimeo = src.includes("player.vimeo.com");
+  const isDaily = src.includes("dailymotion.com/embed") && src.includes("/embed/");
   // News articles embed videos via YouTube, Vimeo, or Dailymotion players —
   // those render as iframes; everything else is a direct media file.
-  const isEmbed =
-    isYouTube ||
-    src.includes("player.vimeo.com") ||
-    (src.includes("dailymotion.com/embed") && src.includes("/embed/"));
+  const isEmbed = isYouTube || isVimeo || isDaily;
 
-  // Mount the player as the post approaches the viewport (saves bandwidth
-  // for far-below posts). Note: do NOT call play() here — the <video> only
-  // enters the DOM after `mounted` flips, so the effect below plays it.
+  // Mount the real player as the post approaches the viewport (240px ahead
+  // of being seen), so playback can start the instant it scrolls into focus.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setMounted(true);
+      (records) => {
+        if (records.some((e) => e.isIntersecting)) setMounted(true);
       },
       { rootMargin: "240px 0px", threshold: 0.01 },
     );
@@ -36,46 +137,62 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
     return () => io.disconnect();
   }, []);
 
-  // Once the <video> exists in the DOM, start muted autoplay (allowed by
-  // browsers; the user can unmute via the native controls). Setting muted
-  // through the ref works around React not reliably applying the muted
-  // attribute, which would otherwise make autoplay get rejected.
+  // Register with the focus manager once the player element exists. The
+  // manager decides when this player may play (only when it is the one in
+  // focus) and pauses it otherwise.
   useEffect(() => {
     if (!mounted) return;
-  if (isEmbed) {
-      iframeRef.current?.addEventListener("load", () => {
-        iframeRef.current?.contentWindow?.postMessage(
-          '{"event":"command","func":"playVideo","args":""}',
-          "*",
-        );
-      });
-      return;
-    }
-    const v = videoRef.current;
-    if (!v) return;
-    v.muted = true;
-    v.play().catch(() => {});
-  }, [mounted, isEmbed, isYouTube, src]);
-
-  // Pause when scrolled far away (element stays mounted; cheap to keep).
-  useEffect(() => {
     const el = containerRef.current;
-    if (!el || isEmbed) return;
-    const io = new IntersectionObserver(
-      (entries) => {
+    if (!el) return;
+
+    const postYouTube = (func: string) => {
+      iframeRef.current?.contentWindow?.postMessage(
+        `{"event":"command","func":"${func}","args":""}`,
+        "*",
+      );
+    };
+    const postVimeo = (method: string) => {
+      iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ method }), "*");
+    };
+
+    const play = () => {
+      if (isYouTube) {
+        postYouTube("playVideo");
+      } else if (isVimeo) {
+        postVimeo("play");
+      } else if (!isDaily) {
         const v = videoRef.current;
-        if (!v) return;
-        if (entries.some((e) => e.isIntersecting)) {
+        if (v) {
+          // Set muted through the ref: React does not reliably apply the
+          // muted attribute, and unmuted play() gets rejected by browsers.
+          v.muted = true;
+          v.preload = "auto";
           v.play().catch(() => {});
-        } else {
-          v.pause();
         }
-      },
-      { threshold: 0.05 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [isEmbed]);
+      }
+    };
+    const pause = () => {
+      if (isYouTube) {
+        postYouTube("pauseVideo");
+      } else if (isVimeo) {
+        postVimeo("pause");
+      } else if (!isDaily) {
+        videoRef.current?.pause();
+      }
+    };
+
+    const id = registerPlayer(el, play, pause);
+    const iframe = iframeRef.current;
+    const onLoad = () => {
+      if (activeId === id) play();
+    };
+    iframe?.addEventListener("load", onLoad);
+
+    return () => {
+      iframe?.removeEventListener("load", onLoad);
+      unregisterPlayer(id);
+    };
+  }, [mounted, src, isYouTube, isVimeo, isDaily]);
 
   const outletLabel = (
     <span className="pointer-events-none absolute top-2 left-2 z-10 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white uppercase">
@@ -98,7 +215,7 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
     );
   }
 
-  if (isYouTube) {
+  if (isEmbed) {
     return (
       <div ref={containerRef} className={baseClasses}>
         {outletLabel}
@@ -124,7 +241,7 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
         muted
         controls
         playsInline
-        preload="auto"
+        preload="metadata"
         className="h-full w-full object-contain"
       />
     </div>
