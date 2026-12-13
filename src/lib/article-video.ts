@@ -72,6 +72,24 @@ export function normalizeVideoUrl(raw: string, baseUrl?: string): string | null 
   return null;
 }
 
+const TITLE_STOPWORDS = new Set([
+  "the", "and", "for", "with", "from", "this", "that", "are", "was", "were", "will",
+  "have", "has", "your", "new", "more", "after", "over", "says", "said", "into",
+  "about", "their", "what", "when", "then", "they", "would", "could", "should",
+  "now", "its", "live", "video", "watch", "today", "latest", "first",
+]);
+
+function titleTokens(text: string): string[] {
+  return (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(
+    (w) => w.length >= 4 && !TITLE_STOPWORDS.has(w) && !/\d/.test(w),
+  );
+}
+
+function sharesToken(a: string, b: string): boolean {
+  const bt = new Set(titleTokens(b));
+  return titleTokens(a).some((t) => bt.has(t));
+}
+
 function attrValue(tag: string, attr: string): string | null {
   const m = tag.match(new RegExp(`${attr}\\s*=\\s*["']([^"']+)["']`, "i"));
   return m ? m[1]! : null;
@@ -84,6 +102,15 @@ function attrValue(tag: string, attr: string): string | null {
  */
 export function extractVideoFromHtml(html: string, baseUrl?: string): string | null {
   if (!html) return null;
+
+  // Article headline, used to reject videos that belong to a different
+  // story (related-video rails often carry their own VideoObject).
+  let ogTitle: string | null = null;
+  const m = html.match(/<meta\b[^>]*(?:property|name)\s*=\s*["'](?:og:title|twitter:title)["'][^>]*>/i);
+  if (m) {
+    const c = attrValue(m[0], "content");
+    ogTitle = c ? clean(c) : null;
+  }
 
   // 1. og:video / og:video:secure_url / twitter:player meta tags
   const metaRe = /<meta\b[^>]*>/gi;
@@ -98,12 +125,17 @@ export function extractVideoFromHtml(html: string, baseUrl?: string): string | n
     }
   }
 
-  // 2. JSON-LD VideoObject (contentUrl preferred, then embedUrl)
+  // 2. JSON-LD VideoObject (contentUrl preferred, then embedUrl). If the
+  //    block names the video and that name shares no keyword with the
+  //    article headline, it belongs to another story — skip it.
   const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
   let sm: RegExpExecArray | null;
   while ((sm = scriptRe.exec(html)) !== null) {
     const block = sm[1]!;
     if (!/VideoObject/i.test(block)) continue;
+    const nameMatch = block.match(/["']name["']\s*:\s*["']([^"']+)["']/);
+    const videoName = nameMatch ? clean(nameMatch[1]!) : null;
+    if (videoName && ogTitle && !sharesToken(videoName, ogTitle)) continue;
     for (const key of ["contentUrl", "embedUrl"]) {
       const keyRe = new RegExp(`["']${key}["']\\s*:\\s*["']([^"']+)["']`, "g");
       let km: RegExpExecArray | null;
@@ -114,10 +146,14 @@ export function extractVideoFromHtml(html: string, baseUrl?: string): string | n
     }
   }
 
-  // 3. <video src> / <source src> direct files (data-src = lazy-loaded player)
+  // 3. <video src> / <source src> direct files (data-src = lazy-loaded
+  //    player). Restricted to the <article> body when present: players in
+  //    rails/sidebars are recommendations or ads, not this article's video.
+  const articleMatch = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+  const bodyHtml = articleMatch ? articleMatch[1]! : html;
   const mediaTagRe = /<(?:video|source)\b[^>]*>/gi;
   let tm: RegExpExecArray | null;
-  while ((tm = mediaTagRe.exec(html)) !== null) {
+  while ((tm = mediaTagRe.exec(bodyHtml)) !== null) {
     const src = attrValue(tm[0], "src") ?? attrValue(tm[0], "data-src");
     const normalized = src ? normalizeVideoUrl(src, baseUrl) : null;
     if (normalized) return normalized;
@@ -127,19 +163,22 @@ export function extractVideoFromHtml(html: string, baseUrl?: string): string | n
   //    many outlets lazy-load them via data-src instead of src)
   const iframeRe = /<iframe\b[^>]*>/gi;
   let im: RegExpExecArray | null;
-  while ((im = iframeRe.exec(html)) !== null) {
+  while ((im = iframeRe.exec(bodyHtml)) !== null) {
     const src = attrValue(im[0], "src") ?? attrValue(im[0], "data-src");
     const normalized = src ? normalizeVideoUrl(src, baseUrl) : null;
     if (normalized) return normalized;
   }
 
-  // 5. Linked watch URLs (common in RSS descriptions)
-  const watchRe =
-    /(?:href|src)\s*=\s*["']([^"']*(?:youtube\.com\/watch|youtu\.be\/|vimeo\.com\/\d+|dailymotion\.com\/video\/)[^"']*)["']/gi;
-  let wm: RegExpExecArray | null;
-  while ((wm = watchRe.exec(html)) !== null) {
-    const normalized = normalizeVideoUrl(wm[1]!, baseUrl);
-    if (normalized) return normalized;
+  // 5. Linked watch URLs inside the article body only (bare watch links on
+  //    a full page are usually share/related links, not the article video).
+  if (articleMatch) {
+    const watchRe =
+      /(?:href|src)\s*=\s*["']([^"']*(?:youtube\.com\/watch|youtu\.be\/|vimeo\.com\/\d+|dailymotion\.com\/video\/)[^"']*)["']/gi;
+    let wm: RegExpExecArray | null;
+    while ((wm = watchRe.exec(bodyHtml)) !== null) {
+      const normalized = normalizeVideoUrl(wm[1]!, baseUrl);
+      if (normalized) return normalized;
+    }
   }
 
   return null;

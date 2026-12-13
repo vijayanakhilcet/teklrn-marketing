@@ -13,8 +13,8 @@ import { topics } from "@/app/social/data";
 
 type AuthUser = { id: string; email?: string; user_metadata?: { name?: string } };
 
-// v2: v1 caches held posts with generic stock videos attached; bump to drop them.
-const CACHE_PREFIX = "teklrn-social-cache-v2-";
+// v3: v2 caches could hold posts with archive-matched videos attached.
+const CACHE_PREFIX = "teklrn-social-cache-v3-";
 const DEFAULT_KEY = "__default__";
 
 function cacheKeyFor(interests: string[]): string {
@@ -43,6 +43,31 @@ function loadCached(key: string): PostView[] {
   } catch {
     return [];
   }
+}
+
+function saveCached(key: string, posts: PostView[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(posts.slice(0, 90)));
+  } catch {}
+}
+
+// Primary feed source: the server-aggregated, edge-cached
+// /api/social/live payload (one fast GET). Falls back to the full
+// in-browser aggregation only if that endpoint is unavailable/empty.
+async function fetchPostsFast(fresh = false): Promise<PostView[]> {
+  try {
+    const res = await fetch(fresh ? "/api/social/live?fresh=1" : "/api/social/live", {
+      signal: AbortSignal.timeout(45000),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      if (Array.isArray(json.posts) && json.posts.length > 0) return json.posts as PostView[];
+    }
+  } catch {
+    /* fall through to client aggregation */
+  }
+  return fetchLive();
 }
 
 function filterByInterests(posts: PostView[], ints: string[]): PostView[] {
@@ -78,6 +103,7 @@ export default function RealFeed() {
   const [activeKey, setActiveKey] = useState<string>(cacheKeyFor(loadInterests()));
   const [hashtagFilter, setHashtagFilter] = useState<string>("");
   const [feed, setFeed] = useState<PostView[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [pendingPosts, setPendingPosts] = useState<PostView[]>([]);
   const [following, setFollowing] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
@@ -96,19 +122,20 @@ export default function RealFeed() {
   // Background poll: fetch fresh posts, accumulate new ones into pendingPosts (do not auto-merge)
   const pollFresh = useCallback(async () => {
     try {
-      const fresh = await fetchLive();
+      const fresh = await fetchPostsFast();
       if (!fresh.length) return;
       const filtered = filterByInterests(fresh, interests);
+      saveCached(activeKey, filtered);
       const currentIds = new Set(feed.map((p) => p.id));
       const pendingIds = new Set(pendingPosts.map((p) => p.id));
       const add = filtered.filter((p) => !currentIds.has(p.id) && !pendingIds.has(p.id));
       if (add.length > 0) {
-        setPendingPosts((prev) => [...add, ...prev].slice(0, 20));
+        setPendingPosts((prev) => [...add, ...prev].slice(0, 40));
       }
     } catch {
       /* keep existing */
     }
-  }, [feed, interests, pendingPosts]);
+  }, [feed, interests, pendingPosts, activeKey]);
 
   // Mount: render cache instantly, then background poll
   useEffect(() => {
@@ -117,7 +144,7 @@ export default function RealFeed() {
       setFeed(cached);
     }
     void pollFresh();
-    const timer = setInterval(() => void pollFresh(), 30000);
+    const timer = setInterval(() => void pollFresh(), 60000);
     return () => clearInterval(timer);
   }, [activeKey, pollFresh]);
 
@@ -165,15 +192,18 @@ export default function RealFeed() {
     loadProfile();
   }, [user]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceFresh = false) => {
     try {
-      const fresh = await fetchLive();
+      const fresh = await fetchPostsFast(forceFresh);
       const filtered = filterByInterests(fresh, interests);
-      setFeed(filtered);
+      saveCached(activeKey, filtered);
+      if (filtered.length > 0) setFeed(filtered);
     } catch {
       /* ignore */
+    } finally {
+      setLoaded(true);
     }
-  }, [interests]);
+  }, [interests, activeKey]);
 
   useEffect(() => {
     load();
@@ -194,7 +224,19 @@ export default function RealFeed() {
       setFeed(cached);
       setPendingPosts([]);
     }
-    void pollFresh();
+    // Refresh immediately for the NEW selection (load() would close over
+    // the previous interests), and cache the result under the new key.
+    void (async () => {
+      try {
+        const fresh = await fetchPostsFast();
+        const filtered = filterByInterests(fresh, next);
+        saveCached(key, filtered);
+        if (filtered.length > 0) setFeed(filtered);
+        setLoaded(true);
+      } catch {
+        /* keep cached paint */
+      }
+    })();
   }
 
   // Hashtag click: filter feed
@@ -211,7 +253,7 @@ export default function RealFeed() {
   // Apply pending posts: scroll to top, prepend, dismiss banner
   function applyPending() {
     if (pendingPosts.length === 0) return;
-    setFeed((prev) => [...pendingPosts, ...prev].slice(0, 30));
+    setFeed((prev) => [...pendingPosts, ...prev].slice(0, 90));
     setPendingPosts([]);
     setHashtagFilter("");
     requestAnimationFrame(() => {
@@ -232,7 +274,7 @@ export default function RealFeed() {
         credentials: "include",
         body: JSON.stringify({ author: user.id, body, topic: "World", img: "" }),
       });
-      await load();
+      await load(true);
     } catch {
       setText(body);
     }
@@ -446,13 +488,29 @@ export default function RealFeed() {
           {/* Feed content */}
           <div className="relative mt-1">
             {visibleFeed.length === 0 && pendingPosts.length === 0 ? (
-              <div className="px-4 py-12 text-center">
-                {hashtagFilter ? (
+              hashtagFilter ? (
+                <div className="px-4 py-12 text-center">
                   <p className="text-gray-500 text-sm">No posts tagged #{hashtagFilter}.</p>
-                ) : (
+                </div>
+              ) : !loaded ? (
+                <div aria-hidden="true" className="px-4 py-4 space-y-4">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="animate-pulse">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-full bg-white/10" />
+                        <div className="h-3 w-32 rounded bg-white/10" />
+                      </div>
+                      <div className="mt-3 h-3 w-3/4 rounded bg-white/10" />
+                      <div className="mt-2 h-3 w-1/2 rounded bg-white/10" />
+                      <div className="mt-3 aspect-video w-full rounded-2xl bg-white/5" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="px-4 py-12 text-center">
                   <p className="text-gray-500 text-sm">No posts yet. Tap Interests to select topics.</p>
-                )}
-              </div>
+                </div>
+              )
             ) : (
               <div ref={feedRef} className="mt-1">
                 <VideoProvider>

@@ -11,7 +11,7 @@ export async function GET() {
       .from("posts")
       .select("*, profiles:author(id, name, username, from_color, to_color, interests)")
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(100);
 
     if (error) {
       console.error("Supabase error:", error);

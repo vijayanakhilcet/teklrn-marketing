@@ -1,6 +1,6 @@
 import { personas, brandPosters, type Persona, type BrandPoster } from "@/app/social/data";
 import type { PostView, Profile } from "@/lib/social-store";
-import { fetchMediaForTopic, searchRelatedVideo } from "@/app/social/images";
+import { fetchMediaForTopic } from "@/app/social/images";
 import { extractVideoFromHtml } from "@/lib/article-video";
 
 type Feed = { url: string; topic: string; outlet: string; weight?: number; minQuality?: number };
@@ -120,9 +120,8 @@ async function withRetry<T>(
 //   2. the video embedded in the linked news article page (fetched
 //      server-side via /api/social/article-video — see enrichArticleVideos)
 //   3. (Reddit posts) the Reddit post's own media
-// Only if none of those exist does toPost() look up a related video from
-// free archives (Wikimedia Commons / Internet Archive) strictly matched to
-// the title. Generic stock clips are never attached — they were irrelevant.
+// No other video is ever attached: archive/stock lookups produced clips
+// unrelated to the post.
 
 function hash(s: string) {
   let h = 0;
@@ -310,58 +309,62 @@ async function pullReddit(): Promise<Item[]> {
       { name: "nba", topic: "Sports" },
     ];
     
-    const allItems: Item[] = [];
-    
-    for (const sub of subreddits) {
-      try {
-        const url = `https://www.reddit.com/r/${sub.name}/hot.json?limit=5&raw_json=1`;
-        const response = await fetch(url, { 
-          headers: { 'User-Agent': 'TeklrnSocial/1.0' },
-          next: { revalidate: 300 },
-          signal: AbortSignal.timeout(8000),
-        });
-        if (!response.ok) continue;
-        
-        const data = await response.json();
-        const posts = data.data?.children ?? [];
-        
-        for (const post of posts) {
-          const p = post.data;
-          if (!p.title || p.stickied || p.is_self || p.over_18) continue;
-          if (p.score < 100) continue; // Minimum engagement threshold
-          
-          const item: Item = {
-            title: p.title,
-            link: `https://reddit.com${p.permalink}`,
-            desc: strip(p.selftext || ""),
-            thumb: p.thumbnail && p.thumbnail.startsWith("http") ? p.thumbnail : "",
-            topic: sub.topic,
-            outlet: `Reddit r/${sub.name}`,
-            date: p.created_utc * 1000,
-            quality: 0,
-            sourceUrl: `https://www.reddit.com/r/${sub.name}/hot.json?limit=5&raw_json=1`,
-          };
-          
-          if (isDuplicate(item)) continue;
-          
-          const quality = Math.min(1.5, 0.5 + Math.log10(Math.max(1, p.score)) * 0.1);
-          if (quality < 0.4) continue;
-          
-          markSeen(item);
-          
-          allItems.push({
-            ...item,
-            quality,
-            // Only the Reddit post's own video (if any) — never a stock clip.
-            videoEmbed: p.secure_media?.reddit_video?.fallback_url ?? p.media?.reddit_video?.fallback_url,
+    // Subreddits load in parallel (sequential loading could block the
+    // whole feed for 15 × timeout on a slow/blocked host).
+    const perSub = await Promise.all(
+      subreddits.map(async (sub) => {
+        const out: Item[] = [];
+        try {
+          const url = `https://www.reddit.com/r/${sub.name}/hot.json?limit=5&raw_json=1`;
+          const response = await fetch(url, {
+            headers: { 'User-Agent': 'TeklrnSocial/1.0' },
+            next: { revalidate: 300 },
+            signal: AbortSignal.timeout(5000),
           });
+          if (!response.ok) return out;
+
+          const data = await response.json();
+          const posts = data.data?.children ?? [];
+
+          for (const post of posts) {
+            const p = post.data;
+            if (!p.title || p.stickied || p.is_self || p.over_18) continue;
+            if (p.score < 100) continue; // Minimum engagement threshold
+
+            const item: Item = {
+              title: p.title,
+              link: `https://reddit.com${p.permalink}`,
+              desc: strip(p.selftext || ""),
+              thumb: p.thumbnail && p.thumbnail.startsWith("http") ? p.thumbnail : "",
+              topic: sub.topic,
+              outlet: `Reddit r/${sub.name}`,
+              date: p.created_utc * 1000,
+              quality: 0,
+              sourceUrl: `https://www.reddit.com/r/${sub.name}/hot.json?limit=5&raw_json=1`,
+            };
+
+            if (isDuplicate(item)) continue;
+
+            const quality = Math.min(1.5, 0.5 + Math.log10(Math.max(1, p.score)) * 0.1);
+            if (quality < 0.4) continue;
+
+            markSeen(item);
+
+            out.push({
+              ...item,
+              quality,
+              // Only the Reddit post's own video (if any) — never a stock clip.
+              videoEmbed: p.secure_media?.reddit_video?.fallback_url ?? p.media?.reddit_video?.fallback_url,
+            });
+          }
+        } catch {
+          // Continue with other subreddits
         }
-      } catch {
-        // Continue with other subreddits
-      }
-    }
-    
-    return allItems;
+        return out;
+      }),
+    );
+
+    return perSub.flat();
   }, 1, 1000);
   
   return result ?? [];
@@ -588,15 +591,20 @@ async function toPost(item: Item): Promise<PostView> {
   const hashtags = (brandPoster?.hashtags ?? []).slice(0, 3).join(" ") ?? "";
   const body = item.desc && item.desc.length > 40 ? `${item.title}\n\n${item.desc}\n\n${hashtags}` : `${item.title}\n\n${hashtags}`;
 
-  // Fetch query-matched images for this event. For video, prefer the post's
-  // own source video (item.videoEmbed: RSS enclosure/embed, the linked news
-  // article page's embedded video, or Reddit's own media); otherwise look
-  // up a genuinely related free video (Wikimedia Commons / Internet
-  // Archive, no API keys) strictly matched to this post's title.
-  const media = await fetchMediaForTopic(item.topic, item.title);
-  const images = media.images.length > 0 ? media.images : [item.thumb || `https://picsum.photos/seed/${hash(item.link)}/800/400`];
+  // Video: ONLY the post's own source video (RSS enclosure/embed, the
+  // linked news article's embedded video, or Reddit's own media). Archive/
+  // stock lookups attached clips that did not match the post — removed.
+  // Images: the feed item's own thumbnail wins (fast + on-topic); the
+  // topic image resolver only runs when the item has none.
+  let images: string[];
+  if (item.thumb) {
+    images = [item.thumb];
+  } else {
+    const media = await fetchMediaForTopic(item.topic, item.title);
+    images = media.images.length > 0 ? media.images : [`https://picsum.photos/seed/${hash(item.link)}/800/400`];
+  }
 
-  const video = item.videoEmbed ?? (await searchRelatedVideo(item.title));
+  const video = item.videoEmbed ?? undefined;
 
   return {
     id: `live-${hash(item.link)}`,
@@ -641,26 +649,41 @@ function isLowEffort(item: Item): boolean {
   return false;
 }
 
-// Fetch each linked news article FROM THE NEWS SITE (server-side, since
-// article pages block browser CORS) and attach the video embedded in that
-// article, when it has one. Results are cached per link for the session:
-// the same article URL is never refetched, and articles without a video
-// are remembered too (null) so the lookup happens only once.
+// Absolute base URL for our own API routes, from browser or server.
+function apiBaseUrl(): string {
+  if (typeof window !== "undefined") return window.location.origin;
+  return (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
+    (process.env.PORT ? `http://localhost:${process.env.PORT}` : null) ||
+    "https://teklrn.com"
+  );
+}
+
+// Fetch each linked news article FROM THE NEWS SITE (via our server route,
+// since article pages block browser CORS) and attach the video embedded in
+// that article, when it has one. Results are cached per link for the
+// session: the same article URL is never refetched, and articles without a
+// video are remembered too (null) so the lookup happens only once.
+// The same video URL is never attached to two different posts (e.g. a
+// shared segment clip) — the first (highest-ranked) post keeps it.
 const articleVideoCache = new Map<string, string | null>();
 
 async function enrichArticleVideos(items: Item[]): Promise<void> {
-  if (typeof window === "undefined") return; // browser-only enhancement
   const brandLinks = new Set(generateBrandPosts().map((p) => p.link));
   const targets = items.filter(
     (it) => !it.videoEmbed && it.link.startsWith("http") && !brandLinks.has(it.link),
   );
   const missing = targets.filter((it) => !articleVideoCache.has(it.link));
-  if (missing.length) {
+
+  const base = apiBaseUrl();
+  for (let i = 0; i < missing.length; i += 20) {
+    const batch = missing.slice(i, i + 20);
     try {
-      const res = await fetch("/api/social/article-video", {
+      const res = await fetch(`${base}/api/social/article-video`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ urls: missing.slice(0, 20).map((it) => it.link) }),
+        body: JSON.stringify({ urls: batch.map((it) => it.link) }),
         signal: AbortSignal.timeout(30000),
       });
       if (res.ok) {
@@ -670,15 +693,23 @@ async function enrichArticleVideos(items: Item[]): Promise<void> {
         }
       }
     } catch {
-      // Article lookup is best-effort; posts simply fall back as before.
+      // Article lookup is best-effort; posts simply show no video.
     }
-    for (const it of missing) {
+    for (const it of batch) {
       if (!articleVideoCache.has(it.link)) articleVideoCache.set(it.link, null);
     }
   }
+
+  const used = new Set<string>();
+  for (const it of items) {
+    if (it.videoEmbed) used.add(it.videoEmbed);
+  }
   for (const it of targets) {
     const video = articleVideoCache.get(it.link);
-    if (video) it.videoEmbed = video;
+    if (video && !used.has(video)) {
+      it.videoEmbed = video;
+      used.add(video);
+    }
   }
 }
 
@@ -731,8 +762,7 @@ export async function fetchLive(): Promise<PostView[]> {
   // Fetch persisted brand posts from API (avoids client-side Supabase issues)
   let dbPosts: PostView[] = [];
   try {
-    const baseUrl = typeof window === "undefined" ? "http://localhost:3000" : window.location.origin;
-    const res = await fetch(`${baseUrl}/api/social/feed`, { next: { revalidate: 60 } });
+    const res = await fetch(`${apiBaseUrl()}/api/social/feed`, { next: { revalidate: 60 } });
     if (res.ok) {
       const json = await res.json();
       if (json.posts) dbPosts = json.posts;
@@ -790,7 +820,7 @@ export async function fetchLive(): Promise<PostView[]> {
     return scoreB - scoreA;
   });
 
-  const topItems = items.slice(0, 15);
+  const topItems = items.slice(0, 40);
 
   // Attach the video embedded in each linked news article itself
   // (server-side fetch — article pages block browser CORS).
@@ -805,5 +835,5 @@ export async function fetchLive(): Promise<PostView[]> {
     if (seen.has(p.id)) return false;
     seen.add(p.id);
     return true;
-  }).slice(0, 30);
+  }).slice(0, 90);
 }
