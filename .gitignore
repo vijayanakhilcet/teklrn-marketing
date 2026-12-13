@@ -39,3 +39,7 @@ yarn-error.log*
 next-env.d.ts
 
 .vercel
+
+# expo mobile app (mobile/node_modules etc. covered by mobile/.gitignore)
+/mobile/node_modules/
+/mobile/.expo/
