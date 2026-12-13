@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 
+// Must stay dynamic: a static prerender freezes DB posts at build time,
+// so newly generated posts never reach the feed until the next deploy.
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     if (!supabase) {
