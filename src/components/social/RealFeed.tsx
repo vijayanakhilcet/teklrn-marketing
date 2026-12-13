@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ProfileHeader from "@/components/social/ProfileHeader";
 import AdSlot from "@/components/social/AdSlot";
 import Avatar from "@/components/social/Avatar";
@@ -9,6 +9,19 @@ import RealPost from "@/components/social/RealPost";
 import { VideoProvider } from "@/components/social/VideoContext";
 import { fetchLive } from "@/app/social/live";
 import { type PostView, type Profile } from "@/lib/social-store";
+import {
+  award,
+  defaultEngagement,
+  levelForXp,
+  loadBookmarks,
+  loadEngagement,
+  loadSeenAuthors,
+  recordVisit,
+  saveBookmarks,
+  saveSeenAuthors,
+  type EngagementAction,
+  type EngagementState,
+} from "@/components/social/engagement";
 import { topics } from "@/app/social/data";
 
 type AuthUser = { id: string; email?: string; user_metadata?: { name?: string } };
@@ -110,6 +123,17 @@ export default function RealFeed() {
   const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState<"in" | "up">("in");
   const [showInterests, setShowInterests] = useState(false);
+  const [tabMode, setTabMode] = useState<"foryou" | "videos" | "saved">("foryou");
+  const [authorFilter, setAuthorFilter] = useState<string>("");
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [engagement, setEngagement] = useState<EngagementState>(defaultEngagement);
+  const [xpToast, setXpToast] = useState<{ id: number; text: string } | null>(null);
+  const [seenAuthors, setSeenAuthors] = useState<string[]>([]);
+  const [visibleCount, setVisibleCount] = useState(15);
+  const [exhausted, setExhausted] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [focusedIdx, setFocusedIdx] = useState(-1);
+  const [scrollPct, setScrollPct] = useState(0);
 
   const feedRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -122,6 +146,19 @@ export default function RealFeed() {
   const pendingStateRef = useRef<PostView[]>([]);
   const interestsRef = useRef<string[]>(interests);
   const activeKeyStateRef = useRef<string>(activeKey);
+  const engagementRef = useRef<EngagementState>(engagement);
+  const scrollRootRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const seenPostIdsRef = useRef<Set<string>>(new Set());
+  const observedIdsRef = useRef<Set<string>>(new Set());
+  const seenObserverRef = useRef<IntersectionObserver | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fetchingMoreRef = useRef(false);
+  const windowedRef = useRef<PostView[]>([]);
+  const handlersRef = useRef<{
+    onLike: (pv: PostView) => void;
+    onBookmark: (pv: PostView) => void;
+  }>({ onLike: () => {}, onBookmark: () => {} });
   useEffect(() => {
     feedStateRef.current = feed;
   }, [feed]);
@@ -134,6 +171,54 @@ export default function RealFeed() {
   useEffect(() => {
     activeKeyStateRef.current = activeKey;
   }, [activeKey]);
+  useEffect(() => {
+    engagementRef.current = engagement;
+  }, [engagement]);
+
+  function showToast(text: string) {
+    setXpToast({ id: Date.now(), text });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setXpToast(null), 2400);
+  }
+
+  function applyAward(action: Exclude<EngagementAction, "visit">) {
+    const res = award(engagementRef.current, action);
+    engagementRef.current = res.state;
+    setEngagement(res.state);
+    return res;
+  }
+
+  function gain(action: Exclude<EngagementAction, "visit">, label?: string) {
+    const res = applyAward(action);
+    if (res.leveledUp) {
+      showToast(`🎉 Level ${levelForXp(res.state.xp).level}! +${res.gained} XP`);
+    } else if (label) {
+      showToast(`+${res.gained} XP · ${label}`);
+    }
+    return res;
+  }
+
+  const gainRef = useRef(gain);
+  useEffect(() => {
+    gainRef.current = gain;
+  });
+
+  // Daily visit: streak + welcome XP, once per mount.
+  useEffect(() => {
+    const res = recordVisit(loadEngagement());
+    engagementRef.current = res.state;
+    setEngagement(res.state);
+    setBookmarks(loadBookmarks());
+    setSeenAuthors(loadSeenAuthors());
+    if (res.gained > 0) {
+      showToast(
+        res.streak > 1
+          ? `🔥 ${res.streak}-day streak · +${res.gained} XP`
+          : `Welcome · +${res.gained} XP`
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function openAuth(mode: "in" | "up") {
     setAuthMode(mode);
@@ -310,6 +395,7 @@ export default function RealFeed() {
         body: JSON.stringify({ author: user.id, body, topic: "World", img: "" }),
       });
       await load(true);
+      gain("post", "Posted");
     } catch {
       setText(body);
     }
@@ -338,6 +424,7 @@ export default function RealFeed() {
   async function onLike(pv: PostView) {
     if (!user) return openAuth("in");
     patch(pv.id, (p) => ({ ...p, liked: !p.liked, likeCount: p.likeCount + (p.liked ? -1 : 1) }));
+    if (!pv.liked) gain("like", "Liked");
     if (pv.id.startsWith("live-")) return;
     await interact(pv.id, "like");
   }
@@ -345,6 +432,7 @@ export default function RealFeed() {
   async function onRepost(pv: PostView) {
     if (!user) return openAuth("in");
     patch(pv.id, (p) => ({ ...p, reposted: !p.reposted, repostCount: p.repostCount + (p.reposted ? -1 : 1) }));
+    if (!pv.reposted) gain("repost", "Reposted");
     if (pv.id.startsWith("live-")) return;
     await interact(pv.id, "repost");
   }
@@ -352,6 +440,7 @@ export default function RealFeed() {
   async function onComment(pv: PostView, body: string) {
     if (!user) return openAuth("in");
     patch(pv.id, (p) => ({ ...p, commentCount: p.commentCount + 1 }));
+    gain("comment", "Comment");
     if (pv.id.startsWith("live-")) return;
     await interact(pv.id, "comment", { body });
   }
@@ -365,8 +454,41 @@ export default function RealFeed() {
       else next.add(authorId);
       return next;
     });
+    if (!isFollowing) gain("follow", "Following");
     if (authorId.startsWith("bot-")) return;
     await interact("", "follow", { targetId: authorId });
+  }
+
+  function onBookmark(pv: PostView) {
+    const exists = bookmarks.includes(pv.id);
+    const next = exists ? bookmarks.filter((id) => id !== pv.id) : [pv.id, ...bookmarks];
+    setBookmarks(next);
+    saveBookmarks(next);
+    if (!exists) gain("bookmark", "Saved");
+    else showToast("Removed from Saved");
+  }
+
+  async function onShare(pv: PostView) {
+    const url = typeof window !== "undefined" ? window.location.href : "https://teklrn.com/social";
+    const text = pv.body.slice(0, 120);
+    let shared = false;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Teklrn Social", text, url });
+        shared = true;
+      }
+    } catch {
+      /* user cancelled or unsupported */
+    }
+    if (!shared) {
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("🔗 Link copied");
+      } catch {
+        showToast("Copy failed — share this page's URL");
+      }
+    }
+    gain("share", "Shared");
   }
 
   async function signOut() {
@@ -391,10 +513,190 @@ export default function RealFeed() {
   };
   const meOr = me ?? fallback;
 
+  const levelInfo = levelForXp(engagement.xp);
+
+  const trendingIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!feed.length) return ids;
+    const sorted = feed.map((p) => p.likeCount).sort((a, b) => b - a);
+    const threshold = Math.max(sorted[Math.floor(sorted.length * 0.9)] ?? 0, 5);
+    feed.forEach((p) => {
+      if (p.likeCount >= threshold) ids.add(p.id);
+    });
+    return ids;
+  }, [feed]);
+
+  const storyAuthors = useMemo(() => {
+    const map = new Map<string, { author: PostView["author"]; count: number }>();
+    feed.forEach((p) => {
+      const a = p.author;
+      if (!a?.id) return;
+      const cur = map.get(a.id);
+      if (cur) cur.count += 1;
+      else map.set(a.id, { author: a, count: 1 });
+    });
+    return Array.from(map.values()).sort((a, b) => b.count - a.count).slice(0, 14);
+  }, [feed]);
+
   const baseFeed = hashtagFilter ? filterByHashtag(feed, hashtagFilter) : feed;
   // Text-only posts are shown as-is; a post only renders a video when it
   // carries its own (pv.video), never a stock/search clip.
-  const visibleFeed = baseFeed;
+  let filteredFeed = baseFeed;
+  if (authorFilter) filteredFeed = filteredFeed.filter((p) => p.author?.id === authorFilter);
+  if (tabMode === "videos") filteredFeed = filteredFeed.filter((p) => !!p.video);
+  if (tabMode === "saved") filteredFeed = filteredFeed.filter((p) => bookmarks.includes(p.id));
+  const visibleFeed = filteredFeed;
+  const windowedFeed = visibleFeed.slice(0, visibleCount);
+
+  // Reset the scroll window whenever the view changes.
+  useEffect(() => {
+    setVisibleCount(15);
+    setExhausted(false);
+    fetchingMoreRef.current = false;
+    setFocusedIdx(-1);
+  }, [activeKey, hashtagFilter, tabMode, authorFilter]);
+
+  useEffect(() => {
+    windowedRef.current = windowedFeed;
+    handlersRef.current = { onLike, onBookmark };
+  });
+
+  // Seen-post observer: awards read/watch XP the first time a post is
+  // mostly on screen this session.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((en) => {
+          if (!en.isIntersecting || en.intersectionRatio < 0.5) return;
+          const el = en.target as HTMLElement;
+          const id = el.getAttribute("data-post-id");
+          if (!id || seenPostIdsRef.current.has(id)) return;
+          seenPostIdsRef.current.add(id);
+          if (el.getAttribute("data-has-video") === "1") {
+            gainRef.current("watch");
+          } else {
+            gainRef.current("read");
+          }
+        });
+      },
+      { threshold: [0.5] }
+    );
+    seenObserverRef.current = observer;
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const observer = seenObserverRef.current;
+    const root = scrollRootRef.current;
+    if (!observer || !root) return;
+    root.querySelectorAll("[data-post-id]").forEach((el) => {
+      const id = el.getAttribute("data-post-id");
+      if (id && !observedIdsRef.current.has(id)) {
+        observedIdsRef.current.add(id);
+        observer.observe(el);
+      }
+    });
+  }, [windowedFeed]);
+
+  // Infinite scroll: grow the window, and at the end fetch one fresh batch.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      async (entries) => {
+        if (!entries[0].isIntersecting) return;
+        if (visibleCount < visibleFeed.length) {
+          setVisibleCount((c) => c + 15);
+          return;
+        }
+        if (exhausted || fetchingMoreRef.current) return;
+        fetchingMoreRef.current = true;
+        setLoadingMore(true);
+        try {
+          const fresh = await fetchPostsFast(true);
+          const filtered = filterByInterests(fresh, interestsRef.current);
+          saveCached(activeKeyStateRef.current, filtered);
+          setFeed((prev) => {
+            const ids = new Set(prev.map((p) => p.id));
+            const add = filtered.filter((p) => !ids.has(p.id));
+            return add.length ? [...prev, ...add].slice(0, 160) : prev;
+          });
+        } catch {
+          /* keep existing */
+        }
+        setExhausted(true);
+        fetchingMoreRef.current = false;
+        setLoadingMore(false);
+      },
+      { rootMargin: "700px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [visibleCount, visibleFeed.length, exhausted]);
+
+  // Reading progress bar.
+  useEffect(() => {
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const h = document.documentElement;
+        const max = h.scrollHeight - h.clientHeight;
+        setScrollPct(max > 0 ? Math.min(100, Math.round((h.scrollTop / max) * 100)) : 0);
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Keyboard flow: j/k move between posts, l likes, b bookmarks.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const list = windowedRef.current;
+      if (!list.length) return;
+      if (e.key === "j" || e.key === "k") {
+        e.preventDefault();
+        setFocusedIdx((prev) => {
+          const next = e.key === "j" ? Math.min(prev + 1, list.length - 1) : Math.max(prev - 1, 0);
+          requestAnimationFrame(() => {
+            scrollRootRef.current
+              ?.querySelectorAll("[data-post-id]")
+              [next]?.scrollIntoView({ behavior: "smooth", block: "center" });
+          });
+          return next;
+        });
+      } else if (e.key === "l" && focusedIdx >= 0 && list[focusedIdx]) {
+        void handlersRef.current.onLike(list[focusedIdx]);
+      } else if (e.key === "b" && focusedIdx >= 0 && list[focusedIdx]) {
+        handlersRef.current.onBookmark(list[focusedIdx]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focusedIdx]);
+
+  function selectAuthor(id: string) {
+    setAuthorFilter((prev) => (prev === id ? "" : id));
+    setTabMode("foryou");
+    if (!seenAuthors.includes(id)) {
+      const next = [...seenAuthors, id];
+      setSeenAuthors(next);
+      saveSeenAuthors(next);
+    }
+  }
+
+  function navReset() {
+    setHashtagFilter("");
+    setAuthorFilter("");
+    setTabMode("foryou");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-6">
@@ -407,18 +709,66 @@ export default function RealFeed() {
               <img src="/2.2.png" alt="Teklrn" className="w-8 h-8 object-contain rounded-full p-[12%]" />
               <span className="text-white font-bold text-lg tracking-tight">Teklrn Social</span>
             </div>
-            {["Home", "Explore", "Notifications", "Bookmarks", "Profile"].map((item, i) => (
-              <div key={item} className={`flex items-center gap-3 px-3 py-2.5 rounded-full text-[15px] cursor-pointer transition-colors ${i === 0 ? "text-white bg-white/10 font-semibold" : "text-gray-300 hover:bg-white/5"}`}>
-                <span className="text-xl">{["⌂", "⌕", "◔", "◑", "◍"][i]}</span>
-                {item}
-              </div>
+            {(
+              [
+                {
+                  label: "Home",
+                  icon: "⌂",
+                  active: tabMode === "foryou" && !authorFilter && !hashtagFilter,
+                  onClick: navReset,
+                },
+                {
+                  label: "Explore",
+                  icon: "⌕",
+                  active: false,
+                  onClick: () => {
+                    navReset();
+                    setFeed((prev) => [...prev].sort(() => Math.random() - 0.5));
+                    showToast("🔀 Shuffled — exploring");
+                  },
+                },
+                {
+                  label: "Bookmarks",
+                  icon: "◑",
+                  active: tabMode === "saved",
+                  onClick: () => {
+                    setHashtagFilter("");
+                    setAuthorFilter("");
+                    setTabMode((t) => (t === "saved" ? "foryou" : "saved"));
+                  },
+                },
+                {
+                  label: "Profile",
+                  icon: "◍",
+                  active: false,
+                  onClick: () => {
+                    if (!user) return openAuth("up");
+                    navReset();
+                    showToast(`👋 ${meOr.name}`);
+                  },
+                },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.label}
+                onClick={item.onClick}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-full text-[15px] cursor-pointer transition-colors text-left w-full ${item.active ? "text-white bg-white/10 font-semibold" : "text-gray-300 hover:bg-white/5"}`}
+              >
+                <span className="text-xl">{item.icon}</span>
+                {item.label}
+                {item.label === "Bookmarks" && bookmarks.length > 0 && (
+                  <span className="ml-auto text-[10px] font-bold bg-brand-blue text-white rounded-full px-1.5 py-px">
+                    {bookmarks.length}
+                  </span>
+                )}
+              </button>
             ))}
           </div>
         </aside>
 
         {/* Feed */}
         <main className="border border-white/10 rounded-2xl overflow-hidden bg-[#0b0b0d]">
-          <div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30">
+          <div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative">
             <div>
               <h1 className="text-white font-bold text-lg leading-tight">Home</h1>
               <p className="text-gray-500 text-xs">Real people, real discussions</p>
@@ -435,6 +785,23 @@ export default function RealFeed() {
                 </svg>
                 <span>Interests</span>
               </button>
+              <span
+                className="flex items-center gap-1 text-xs font-bold text-orange-400 border border-orange-400/30 rounded-full px-2.5 py-1.5"
+                title={`${engagement.streak}-day streak · best ${engagement.longestStreak}`}
+              >
+                <span className="flame-pulse">🔥</span>
+                {engagement.streak}
+              </span>
+              <span
+                className="flex items-center gap-2 text-xs text-gray-300 border border-white/10 rounded-full px-2.5 py-1.5"
+                title={`${levelInfo.title} · ${levelInfo.progress}/100 XP to next level`}
+              >
+                <span className="font-bold text-white">Lv {levelInfo.level}</span>
+                <span className="hidden sm:block w-14 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <span className="block h-full bg-brand-blue transition-[width] duration-300" style={{ width: `${levelInfo.progress}%` }} />
+                </span>
+                <span className="text-gray-500">{engagement.xp} XP</span>
+              </span>
               {user ? (
                 <button onClick={signOut} className="text-xs text-gray-400 hover:text-white border border-white/10 rounded-full px-3 py-1 transition-colors">
                   Sign out
@@ -450,6 +817,10 @@ export default function RealFeed() {
                 </div>
               )}
             </div>
+            <div
+              className="absolute bottom-0 left-0 h-0.5 bg-brand-blue transition-[width] duration-150"
+              style={{ width: `${scrollPct}%` }}
+            />
           </div>
 
           {/* New posts pill: fixed overlay so appearing/disappearing never
@@ -473,6 +844,99 @@ export default function RealFeed() {
               <span>Show</span>
             </div>
           )}
+
+          {/* Stories + feed tabs */}
+          <div className="border-b border-white/10 px-3 py-3">
+            {storyAuthors.length > 0 && (
+              <div className="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <button
+                  onClick={() => {
+                    setAuthorFilter("");
+                    setTabMode("foryou");
+                  }}
+                  className="flex flex-col items-center gap-1 shrink-0 w-[64px]"
+                >
+                  <span
+                    className={`rounded-full p-[2.5px] ${!authorFilter ? "bg-brand-blue" : "bg-white/15"}`}
+                  >
+                    <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#151518] text-xl text-white">
+                      ⌂
+                    </span>
+                  </span>
+                  <span className="text-[11px] text-gray-400 truncate w-full text-center">All</span>
+                </button>
+                {storyAuthors.map(({ author: a }) => {
+                  const selected = authorFilter === a.id;
+                  const seen = seenAuthors.includes(a.id);
+                  return (
+                    <button
+                      key={a.id}
+                      onClick={() => selectAuthor(a.id)}
+                      className="flex flex-col items-center gap-1 shrink-0 w-[64px]"
+                    >
+                      <span
+                        className={`rounded-full p-[2.5px] transition-all active:scale-95 ${
+                          selected
+                            ? "bg-brand-blue"
+                            : seen
+                              ? "bg-white/15"
+                              : "bg-gradient-to-tr from-amber-400 via-pink-500 to-brand-blue"
+                        }`}
+                      >
+                        <Avatar
+                          persona={{
+                            name: a.name,
+                            handle: a.username ?? "",
+                            from: a.from_color,
+                            to: a.to_color,
+                            logo: a.logo,
+                            verified: a.verified ?? false,
+                          }}
+                          size={52}
+                        />
+                      </span>
+                      <span className="text-[11px] text-gray-400 truncate w-full text-center">
+                        {a.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { mode: "foryou", label: "For You" },
+                  { mode: "videos", label: "▶ Videos" },
+                  { mode: "saved", label: "🔖 Saved" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.mode}
+                  onClick={() => setTabMode(t.mode)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    tabMode === t.mode
+                      ? "bg-brand-blue text-white"
+                      : "bg-white/5 text-gray-300 border border-white/10 hover:border-white/25"
+                  }`}
+                >
+                  {t.label}
+                  {t.mode === "saved" && bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}
+                </button>
+              ))}
+              {authorFilter && (
+                <button
+                  onClick={() => setAuthorFilter("")}
+                  className="rounded-full px-3 py-1 text-xs font-semibold bg-white/10 text-white border border-white/15 hover:border-white/30 transition-colors"
+                >
+                  {storyAuthors.find((s) => s.author.id === authorFilter)?.author.name ?? "Author"} ✕
+                </button>
+              )}
+              <span className="ml-auto hidden sm:block text-[11px] text-gray-600">
+                j / k move · l like · b save
+              </span>
+            </div>
+          </div>
 
           {/* Composer */}
           {user ? (
@@ -511,7 +975,7 @@ export default function RealFeed() {
           )}
 
           {/* Feed content */}
-          <div className="relative mt-1">
+          <div className="relative mt-1" ref={scrollRootRef}>
             {visibleFeed.length === 0 && pendingPosts.length === 0 ? (
               hashtagFilter ? (
                 <div className="px-4 py-12 text-center">
@@ -533,30 +997,83 @@ export default function RealFeed() {
                 </div>
               ) : (
                 <div className="px-4 py-12 text-center">
-                  <p className="text-gray-500 text-sm">No posts yet. Tap Interests to select topics.</p>
+                  <p className="text-gray-500 text-sm">
+                    {tabMode === "saved"
+                      ? "No saved posts yet — tap the bookmark icon on any post."
+                      : tabMode === "videos"
+                        ? "No videos in this feed right now. Try For You."
+                        : authorFilter
+                          ? "No posts from this author in the current feed."
+                          : "No posts yet. Tap Interests to select topics."}
+                  </p>
                 </div>
               )
             ) : (
               <div ref={feedRef} className="mt-1">
                 <VideoProvider>
-                  {visibleFeed.map((pv, i) => {
+                  {windowedFeed.map((pv, i) => {
                     return (
-                      <div key={pv.id} ref={i === visibleFeed.length - 1 ? feedRef : undefined}>
+                      <div
+                        key={pv.id}
+                        data-post-id={pv.id}
+                        data-has-video={pv.video ? "1" : "0"}
+                        ref={i === windowedFeed.length - 1 ? feedRef : undefined}
+                        className={focusedIdx === i ? "ring-2 ring-inset ring-brand-blue/60" : ""}
+                      >
                         <RealPost
                           pv={pv}
                           me={meOr}
                           following={following.has(pv.author?.id ?? "")}
+                          bookmarked={bookmarks.includes(pv.id)}
+                          trending={trendingIds.has(pv.id)}
                           onHashtagClick={onHashtagClick}
                           onLike={() => onLike(pv)}
                           onRepost={() => onRepost(pv)}
                           onComment={(body) => onComment(pv, body)}
                           onFollow={() => onFollow(pv.author?.id ?? "")}
+                          onBookmark={() => onBookmark(pv)}
+                          onShare={() => onShare(pv)}
                         />
                         {(i + 1) % 10 === 0 && <AdSlot />}
                       </div>
                     );
                   })}
                 </VideoProvider>
+                <div ref={sentinelRef} className="h-4" />
+                {loadingMore && (
+                  <div className="py-6 flex justify-center">
+                    <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/15 border-t-brand-blue" />
+                  </div>
+                )}
+                {exhausted && visibleCount >= visibleFeed.length && visibleFeed.length > 0 && (
+                  <div className="px-4 py-10 text-center border-t border-white/10">
+                    <div className="text-3xl mb-2">
+                      <span className="flame-pulse">🔥</span>
+                    </div>
+                    <p className="text-white font-bold">You are all caught up</p>
+                    <p className="text-gray-500 text-sm mt-1">
+                      {engagement.streak}-day streak · Lv {levelInfo.level} {levelInfo.title} ·{" "}
+                      {engagement.counts.reads + engagement.counts.watches} posts explored
+                    </p>
+                    <div className="mt-4 flex justify-center gap-2">
+                      <button
+                        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                        className="rounded-full bg-brand-blue text-white text-sm font-semibold px-4 py-1.5 hover:bg-brand-blueDark transition-colors"
+                      >
+                        Back to top
+                      </button>
+                      <button
+                        onClick={() => {
+                          setFeed((prev) => [...prev].sort(() => Math.random() - 0.5));
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="rounded-full text-sm font-semibold px-4 py-1.5 border border-white/15 text-gray-200 hover:border-white/35 transition-colors"
+                      >
+                        Shuffle feed
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -585,6 +1102,49 @@ export default function RealFeed() {
               </div>
             )}
 
+            <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
+              <div className="flex items-center justify-between">
+                <span className="text-white font-bold text-base">
+                  <span className="flame-pulse">🔥</span> {engagement.streak}-day streak
+                </span>
+                <span className="text-gray-500 text-xs">Best {engagement.longestStreak}</span>
+              </div>
+              <div className="mt-3 flex items-center justify-between text-xs">
+                <span className="font-bold text-white">
+                  Lv {levelInfo.level} · {levelInfo.title}
+                </span>
+                <span className="text-gray-500">{engagement.xp} XP</span>
+              </div>
+              <div className="mt-1.5 h-2 rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-400 to-pink-500 transition-[width] duration-500"
+                  style={{ width: `${levelInfo.progress}%` }}
+                />
+              </div>
+              <div className="mt-3 grid grid-cols-3 text-center">
+                <div>
+                  <div className="text-white font-bold text-sm">{engagement.counts.reads}</div>
+                  <div className="text-gray-500 text-[11px]">Read</div>
+                </div>
+                <div>
+                  <div className="text-white font-bold text-sm">{engagement.counts.watches}</div>
+                  <div className="text-gray-500 text-[11px]">Watched</div>
+                </div>
+                <div>
+                  <div className="text-white font-bold text-sm">{engagement.counts.likes}</div>
+                  <div className="text-gray-500 text-[11px]">Liked</div>
+                </div>
+              </div>
+              {!user && (
+                <button
+                  onClick={() => openAuth("up")}
+                  className="mt-3 w-full rounded-full border border-white/15 text-gray-200 text-xs font-semibold py-1.5 hover:border-white/35 transition-colors"
+                >
+                  Sign up to keep your streak
+                </button>
+              )}
+            </div>
+
             <div className="border border-brand-blue/40 rounded-2xl p-4 bg-gradient-to-br from-brand-blue/15 to-transparent">
               <div className="flex items-center gap-2">
                 <span className="text-white font-bold text-base">Teklrn Social Pro</span>
@@ -603,6 +1163,15 @@ export default function RealFeed() {
           </div>
         </aside>
       </div>
+
+      {xpToast && (
+        <div
+          key={xpToast.id}
+          className="xp-toast fixed bottom-24 right-6 z-[9998] rounded-full bg-[#151518] border border-white/15 text-white text-sm font-semibold px-4 py-2 shadow-xl"
+        >
+          {xpToast.text}
+        </div>
+      )}
 
       {showInterests && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">

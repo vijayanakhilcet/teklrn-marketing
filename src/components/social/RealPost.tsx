@@ -18,25 +18,57 @@ export default function RealPost({
   pv,
   me,
   following,
+  bookmarked = false,
+  trending = false,
   onHashtagClick,
   onLike,
   onRepost,
   onComment,
   onFollow,
+  onBookmark,
+  onShare,
 }: {
   pv: PostView;
   me: Profile;
   following: boolean;
+  bookmarked?: boolean;
+  trending?: boolean;
   onHashtagClick?: (tag: string) => void;
   onLike: () => void;
   onRepost: () => void;
   onComment: (text: string) => void;
   onFollow: () => void;
+  onBookmark?: () => void;
+  onShare?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [comments, setComments] = useState<CommentView[] | null>(null);
+  const [heartBurst, setHeartBurst] = useState(false);
   const outletRef = useRef<HTMLDivElement>(null);
+  const lastTapRef = useRef(0);
+  const burstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastBurstRef = useRef(0);
+
+  function triggerLikeBurst() {
+    const now = Date.now();
+    if (now - lastBurstRef.current < 500) return;
+    lastBurstRef.current = now;
+    if (!pv.liked) onLike();
+    setHeartBurst(true);
+    if (burstTimerRef.current) clearTimeout(burstTimerRef.current);
+    burstTimerRef.current = setTimeout(() => setHeartBurst(false), 720);
+  }
+
+  function onMediaTouchEnd() {
+    const now = Date.now();
+    if (now - lastTapRef.current < 300) {
+      lastTapRef.current = 0;
+      triggerLikeBurst();
+    } else {
+      lastTapRef.current = now;
+    }
+  }
 
   async function toggleComments() {
     const next = !open;
@@ -93,6 +125,11 @@ export default function RealPost({
             )}
             <span className="text-gray-500 shrink-0 text-xs">·</span>
             <span className="text-gray-500 text-xs shrink-0">{ago(pv.created)}</span>
+            {trending && (
+              <span className="shrink-0 rounded-full bg-orange-500/15 text-orange-400 text-[10px] font-bold px-1.5 py-px">
+                🔥 Trending
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1 text-sm mb-2">
             <span className="font-medium text-gray-400 truncate">@{persona.handle}</span>
@@ -123,12 +160,25 @@ export default function RealPost({
             })}
           </p>
 
-          {/* Media: video player or image carousel */}
-          {pv.video ? (
-            <MediaPlayer src={pv.video} className="mt-3" />
-          ) : (
-            <Carousel images={pv.media ?? []} className="mt-3" />
-          )}
+          {/* Media: video player or image carousel. Double-tap to like. */}
+          <div
+            className="relative"
+            onDoubleClick={triggerLikeBurst}
+            onTouchEnd={onMediaTouchEnd}
+          >
+            {pv.video ? (
+              <MediaPlayer src={pv.video} className="mt-3" />
+            ) : (
+              <Carousel images={pv.media ?? []} className="mt-3" />
+            )}
+            {heartBurst && (
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <svg className="heart-pop h-24 w-24 fill-pink-500 drop-shadow-[0_4px_16px_rgba(236,72,153,0.6)]" viewBox="0 0 24 24">
+                  <path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z" />
+                </svg>
+              </div>
+            )}
+          </div>
 
           <div className="flex items-center justify-between mt-3 gap-2 text-gray-500 text-sm">
             <button onClick={toggleComments} className="flex items-center gap-1.5 hover:text-brand-blue transition-colors">
@@ -139,16 +189,16 @@ export default function RealPost({
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M17 1l4 4-4 4M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4m14 2v2a4 4 0 01-4 4H3" /></svg>
               {pv.repostCount}
             </button>
-            <button onClick={onLike} className={`flex items-center gap-1.5 transition-colors ${pv.liked ? "text-pink-500" : "hover:text-pink-500"}`}>
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill={pv.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z" /></svg>
+            <button onClick={onLike} aria-label="Like" className={`flex items-center gap-1.5 transition-all active:scale-125 ${pv.liked ? "text-pink-500" : "hover:text-pink-500"}`}>
+              <svg className={`h-4 w-4 transition-transform ${pv.liked ? "scale-110" : ""}`} viewBox="0 0 24 24" fill={pv.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z" /></svg>
               {pv.likeCount}
             </button>
-            <button className="flex items-center gap-1.5 hover:text-brand-blue transition-colors">
+            <button onClick={onShare} aria-label="Share" className="flex items-center gap-1.5 hover:text-brand-blue transition-all active:scale-110">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-0.482-0.114-0.938-0.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.368-2.684m0 0a3 3 0 11-5.368 2.684zm0 9.316a3 3 0 105.368 2.684z" /></svg>
               Share
             </button>
-            <button className="flex items-center gap-1.5 hover:text-brand-blue transition-colors">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="10" strokeLinecap="round" strokeLinejoin="round" /><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3s-3-1-3-3z" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <button onClick={onBookmark} aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} className={`flex items-center gap-1.5 transition-all active:scale-110 ${bookmarked ? "text-brand-blue" : "hover:text-brand-blue"}`}>
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill={bookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>
             </button>
           </div>
 
