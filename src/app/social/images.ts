@@ -42,6 +42,26 @@ export function isHighResImage(url: string): boolean {
   return true;
 }
 
+// Upgrade a known thumbnail URL to a high-resolution rendition instead of
+// discarding it: BBC ichef width segments, generic w=/width= query params
+// (WordPress Photon, Pexels, Unsplash…), and picsum size segments.
+export function upgradeImageUrl(url: string): string {
+  if (!url) return url;
+  let out = url.replace(
+    /(ichef\.bbci\.co\.uk\/news\/)(\d+)(\/)/,
+    (m, pre: string, w: string, post: string) => (Number(w) < 1280 ? `${pre}1280${post}` : m),
+  );
+  out = out.replace(/([?&](?:w|width)=)(\d+)/i, (m, pre: string, w: string) =>
+    Number(w) < 1600 ? `${pre}1600` : m,
+  );
+  if (/picsum\.photos/.test(out)) {
+    out = out.replace(/\/(\d{3,4})\/(\d{3,4})(?:[?#]|$)/, (m, w: string) =>
+      Number(w) < 1600 ? m.replace(`/${w}/`, "/1600/") : m,
+    );
+  }
+  return out;
+}
+
 // Resolve a real news image for a topic using Wikimedia Commons (free, no key,
 // CORS-enabled). Cached in memory + localStorage; falls back to a stock photo.
 export async function resolveImage(topic: string): Promise<string> {

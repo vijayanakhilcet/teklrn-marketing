@@ -100,7 +100,7 @@ function attrValue(tag: string, attr: string): string | null {
  * RSS item's description). Priority: og:video meta -> JSON-LD VideoObject
  * -> <video>/<source> file -> known-player iframe -> linked watch URL.
  */
-export function extractVideoFromHtml(html: string, baseUrl?: string): string | null {
+export function extractVideoFromHtml(html: string, baseUrl?: string, fragment = false): string | null {
   if (!html) return null;
 
   // Article headline, used to reject videos that belong to a different
@@ -169,9 +169,10 @@ export function extractVideoFromHtml(html: string, baseUrl?: string): string | n
     if (normalized) return normalized;
   }
 
-  // 5. Linked watch URLs inside the article body only (bare watch links on
-  //    a full page are usually share/related links, not the article video).
-  if (articleMatch) {
+  // 5. Linked watch URLs. On a full page these are usually share/related
+  //    links, so only trust them inside <article>; in an RSS item fragment
+  //    a watch link in the item's own HTML IS the item's video.
+  if (articleMatch || fragment) {
     const watchRe =
       /(?:href|src)\s*=\s*["']([^"']*(?:youtube\.com\/watch|youtu\.be\/|vimeo\.com\/\d+|dailymotion\.com\/video\/)[^"']*)["']/gi;
     let wm: RegExpExecArray | null;

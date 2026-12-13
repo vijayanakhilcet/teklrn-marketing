@@ -1,6 +1,6 @@
 import { personas, brandPosters, type Persona, type BrandPoster } from "@/app/social/data";
 import type { PostView, Profile } from "@/lib/social-store";
-import { fetchMediaForTopic, isHighResImage } from "@/app/social/images";
+import { fetchMediaForTopic, isHighResImage, upgradeImageUrl } from "@/app/social/images";
 import { extractVideoFromHtml } from "@/lib/article-video";
 
 type Feed = { url: string; topic: string; outlet: string; weight?: number; minQuality?: number };
@@ -137,9 +137,9 @@ function extractVideoEmbed(item: RssItem): string | undefined {
   const enc = item.enclosure;
   if (enc?.url && enc.type?.startsWith("video/")) return enc.url;
   // News feeds often embed the article's player (YouTube/Vimeo/direct MP4)
-  // in the item HTML — run the article extractor over it.
+  // in the item HTML — run the article extractor over the fragment.
   const html = `${item.description ?? ""}\n${item.content ?? ""}`;
-  return extractVideoFromHtml(html) ?? undefined;
+  return extractVideoFromHtml(html, undefined, true) ?? undefined;
 }
 
 function computeQuality(item: Item, feed: Feed): number {
@@ -598,8 +598,9 @@ async function toPost(item: Item): Promise<PostView> {
   // (fast + on-topic); otherwise the topic image resolver runs (its
   // sources are all requested at >=1600px).
   let images: string[];
-  if (item.thumb && isHighResImage(item.thumb)) {
-    images = [item.thumb];
+  const upgradedThumb = item.thumb ? upgradeImageUrl(item.thumb) : "";
+  if (upgradedThumb && isHighResImage(upgradedThumb)) {
+    images = [upgradedThumb];
   } else {
     const media = await fetchMediaForTopic(item.topic, item.title);
     images = media.images.length > 0 ? media.images : [`https://picsum.photos/seed/${hash(item.link)}/1600/900`];
@@ -814,14 +815,14 @@ export async function fetchLive(): Promise<PostView[]> {
   // Add brand posts
   items = items.concat(generateBrandPosts());
 
-  // Sort by quality * recency score
-  items.sort((a, b) => {
-    const scoreA = (a.quality ?? 0.5) * (1 / (1 + (now - a.date) / (24 * 60 * 60 * 1000)));
-    const scoreB = (b.quality ?? 0.5) * (1 / (1 + (now - b.date) / (24 * 60 * 60 * 1000)));
-    return scoreB - scoreA;
-  });
+  // Sort by quality * recency; posts that already carry their own video
+  // get a boost so video-rich items make the cut more often.
+  const scoreOf = (it: Item) =>
+    (it.quality ?? 0.5) * (1 / (1 + (now - it.date) / (24 * 60 * 60 * 1000))) +
+    (it.videoEmbed ? 0.2 : 0);
+  items.sort((a, b) => scoreOf(b) - scoreOf(a));
 
-  const topItems = items.slice(0, 40);
+  const topItems = items.slice(0, 56);
 
   // Attach the video embedded in each linked news article itself
   // (server-side fetch — article pages block browser CORS).
