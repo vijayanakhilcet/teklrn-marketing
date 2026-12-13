@@ -766,9 +766,10 @@ export default function RealFeed() {
           </div>
         </aside>
 
-        {/* Feed */}
-        <main className="border border-white/10 rounded-2xl overflow-hidden bg-[#0b0b0d]">
-          <div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative">
+        {/* Feed. NOTE: no overflow-hidden here — it breaks position:sticky
+            for the header inside (creates its own scroll container). */}
+        <main className="border border-white/10 rounded-2xl bg-[#0b0b0d]">
+          <div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl">
             <div>
               <h1 className="text-white font-bold text-lg leading-tight">Home</h1>
               <p className="text-gray-500 text-xs">Real people, real discussions</p>
@@ -817,6 +818,41 @@ export default function RealFeed() {
                 </div>
               )}
             </div>
+            {/* Feed tabs live inside the sticky header so they stay pinned
+                below the navbar and are never scrolled under it. */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { mode: "foryou", label: "For You" },
+                  { mode: "videos", label: "▶ Videos" },
+                  { mode: "saved", label: "🔖 Saved" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.mode}
+                  onClick={() => setTabMode(t.mode)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    tabMode === t.mode
+                      ? "bg-brand-blue text-white"
+                      : "bg-white/5 text-gray-300 border border-white/10 hover:border-white/25"
+                  }`}
+                >
+                  {t.label}
+                  {t.mode === "saved" && bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}
+                </button>
+              ))}
+              {authorFilter && (
+                <button
+                  onClick={() => setAuthorFilter("")}
+                  className="rounded-full px-3 py-1 text-xs font-semibold bg-white/10 text-white border border-white/15 hover:border-white/30 transition-colors"
+                >
+                  {storyAuthors.find((s) => s.author.id === authorFilter)?.author.name ?? "Author"} ✕
+                </button>
+              )}
+              <span className="ml-auto hidden sm:block text-[11px] text-gray-600">
+                j / k move · l like · b save
+              </span>
+            </div>
             <div
               className="absolute bottom-0 left-0 h-0.5 bg-brand-blue transition-[width] duration-150"
               style={{ width: `${scrollPct}%` }}
@@ -845,10 +881,10 @@ export default function RealFeed() {
             </div>
           )}
 
-          {/* Stories + feed tabs */}
-          <div className="border-b border-white/10 px-3 py-3">
-            {storyAuthors.length > 0 && (
-              <div className="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* Stories row (scrolls away under the sticky header) */}
+          {storyAuthors.length > 0 && (
+            <div className="border-b border-white/10 px-3 py-3">
+              <div className="flex gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <button
                   onClick={() => {
                     setAuthorFilter("");
@@ -902,41 +938,8 @@ export default function RealFeed() {
                   );
                 })}
               </div>
-            )}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { mode: "foryou", label: "For You" },
-                  { mode: "videos", label: "▶ Videos" },
-                  { mode: "saved", label: "🔖 Saved" },
-                ] as const
-              ).map((t) => (
-                <button
-                  key={t.mode}
-                  onClick={() => setTabMode(t.mode)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                    tabMode === t.mode
-                      ? "bg-brand-blue text-white"
-                      : "bg-white/5 text-gray-300 border border-white/10 hover:border-white/25"
-                  }`}
-                >
-                  {t.label}
-                  {t.mode === "saved" && bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}
-                </button>
-              ))}
-              {authorFilter && (
-                <button
-                  onClick={() => setAuthorFilter("")}
-                  className="rounded-full px-3 py-1 text-xs font-semibold bg-white/10 text-white border border-white/15 hover:border-white/30 transition-colors"
-                >
-                  {storyAuthors.find((s) => s.author.id === authorFilter)?.author.name ?? "Author"} ✕
-                </button>
-              )}
-              <span className="ml-auto hidden sm:block text-[11px] text-gray-600">
-                j / k move · l like · b save
-              </span>
             </div>
-          </div>
+          )}
 
           {/* Composer */}
           {user ? (
@@ -1046,7 +1049,7 @@ export default function RealFeed() {
                   </div>
                 )}
                 {exhausted && visibleCount >= visibleFeed.length && visibleFeed.length > 0 && (
-                  <div className="px-4 py-10 text-center border-t border-white/10">
+                  <div className="px-4 py-10 text-center border-t border-white/10 rounded-b-2xl">
                     <div className="text-3xl mb-2">
                       <span className="flame-pulse">🔥</span>
                     </div>
