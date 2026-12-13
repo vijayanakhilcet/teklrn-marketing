@@ -25,11 +25,11 @@ export default function Navbar() {
         <div className="flex items-center justify-between h-20 sm:h-24">
           <Link href="/" className="flex items-center gap-2">
             <img
-              src="/teklrn.webp"
+              src="/2.2.png"
               alt="Teklrn AI logo"
               width={48}
               height={48}
-              className="w-12 h-12 object-contain"
+              className="w-12 h-12 object-cover rounded-full"
             />
             <span className="font-bold text-xl tracking-tight text-white font-mono">
               Teklrn AI

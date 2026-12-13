@@ -114,20 +114,44 @@ export default function RealFeed() {
   const feedRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
 
+  // Latest-state mirrors for the background poll. The poll runs on a fixed
+  // cadence and must never restart or repaint the feed just because state
+  // changed (that caused visible flicker). Accumulated posts stay hidden
+  // until the user clicks the banner, X-style.
+  const feedStateRef = useRef<PostView[]>([]);
+  const pendingStateRef = useRef<PostView[]>([]);
+  const interestsRef = useRef<string[]>(interests);
+  const activeKeyStateRef = useRef<string>(activeKey);
+  useEffect(() => {
+    feedStateRef.current = feed;
+  }, [feed]);
+  useEffect(() => {
+    pendingStateRef.current = pendingPosts;
+  }, [pendingPosts]);
+  useEffect(() => {
+    interestsRef.current = interests;
+  }, [interests]);
+  useEffect(() => {
+    activeKeyStateRef.current = activeKey;
+  }, [activeKey]);
+
   function openAuth(mode: "in" | "up") {
     setAuthMode(mode);
     setShowAuth(true);
   }
 
-  // Background poll: fetch fresh posts, accumulate new ones into pendingPosts (do not auto-merge)
+  // Background poll: fetch fresh posts and silently accumulate new ones
+  // into pendingPosts. The visible feed is NEVER touched here.
   const pollFresh = useCallback(async () => {
     try {
       const fresh = await fetchPostsFast();
       if (!fresh.length) return;
-      const filtered = filterByInterests(fresh, interests);
-      saveCached(activeKey, filtered);
-      const currentIds = new Set(feed.map((p) => p.id));
-      const pendingIds = new Set(pendingPosts.map((p) => p.id));
+      const filtered = filterByInterests(fresh, interestsRef.current);
+      saveCached(activeKeyStateRef.current, filtered);
+      const current = feedStateRef.current;
+      if (current.length === 0) return; // initial load owns the first paint
+      const currentIds = new Set(current.map((p) => p.id));
+      const pendingIds = new Set(pendingStateRef.current.map((p) => p.id));
       const add = filtered.filter((p) => !currentIds.has(p.id) && !pendingIds.has(p.id));
       if (add.length > 0) {
         setPendingPosts((prev) => [...add, ...prev].slice(0, 40));
@@ -135,18 +159,23 @@ export default function RealFeed() {
     } catch {
       /* keep existing */
     }
-  }, [feed, interests, pendingPosts, activeKey]);
+  }, []);
 
-  // Mount: render cache instantly, then background poll
+  // Paint the localStorage cache immediately when the interest key changes.
+  // Runs only on key change — never repaints over the live feed.
   useEffect(() => {
     const cached = loadCached(activeKey);
     if (cached.length > 0) {
       setFeed(cached);
+      setLoaded(true);
     }
-    void pollFresh();
-    const timer = setInterval(() => void pollFresh(), 60000);
+  }, [activeKey]);
+
+  // Fixed-cadence background poll, independent of state changes.
+  useEffect(() => {
+    const timer = setInterval(() => void pollFresh(), 30000);
     return () => clearInterval(timer);
-  }, [activeKey, pollFresh]);
+  }, [pollFresh]);
 
   // Auth state
   useEffect(() => {
@@ -197,7 +226,10 @@ export default function RealFeed() {
       const fresh = await fetchPostsFast(forceFresh);
       const filtered = filterByInterests(fresh, interests);
       saveCached(activeKey, filtered);
-      if (filtered.length > 0) setFeed(filtered);
+      if (filtered.length > 0) {
+        setFeed(filtered);
+        setPendingPosts([]);
+      }
     } catch {
       /* ignore */
     } finally {
@@ -231,7 +263,10 @@ export default function RealFeed() {
         const fresh = await fetchPostsFast();
         const filtered = filterByInterests(fresh, next);
         saveCached(key, filtered);
-        if (filtered.length > 0) setFeed(filtered);
+        if (filtered.length > 0) {
+          setFeed(filtered);
+          setPendingPosts([]);
+        }
         setLoaded(true);
       } catch {
         /* keep cached paint */
@@ -369,7 +404,7 @@ export default function RealFeed() {
         <aside className="hidden lg:block">
           <div className="sticky top-24 space-y-1">
             <div className="flex items-center gap-2 px-3 py-2 mb-2">
-              <img src="/2.2.png" alt="Teklrn" className="w-8 h-8 object-contain" />
+              <img src="/2.2.png" alt="Teklrn" className="w-8 h-8 object-cover rounded-full" />
               <span className="text-white font-bold text-lg tracking-tight">Teklrn Social</span>
             </div>
             {["Home", "Explore", "Notifications", "Bookmarks", "Profile"].map((item, i) => (
@@ -417,11 +452,13 @@ export default function RealFeed() {
             </div>
           </div>
 
-          {/* New Posts notification banner */}
+          {/* New posts pill: fixed overlay so appearing/disappearing never
+              shifts the feed layout (no flicker). New posts stay hidden
+              until the user clicks, X-style. */}
           {pendingPosts.length > 0 && (
             <div
               ref={bannerRef}
-              className="mx-4 mt-2 mb-4 px-4 py-2.5 rounded-full bg-brand-blue text-white text-sm font-semibold shadow-lg flex items-center justify-between gap-3 cursor-pointer hover:bg-brand-blueDark transition-colors"
+              className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-brand-blue text-white text-sm font-semibold shadow-lg flex items-center gap-3 cursor-pointer hover:bg-brand-blueDark transition-colors"
               onClick={applyPending}
               role="button"
               tabIndex={0}

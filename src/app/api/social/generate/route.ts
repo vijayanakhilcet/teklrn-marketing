@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseServer } from "@/lib/supabase";
 import { brandPosters, type BrandPoster } from "@/app/social/data";
 
 const BRAND_POST_TEMPLATES = [
@@ -336,7 +336,7 @@ export async function POST(req: NextRequest) {
         comment_count: Math.floor(Math.random() * 500),
       };
 
-      const { data, error } = await supabase
+      const { data, error } = await (supabaseServer() ?? supabase)
         .from("posts")
         .insert(postData)
         .select()

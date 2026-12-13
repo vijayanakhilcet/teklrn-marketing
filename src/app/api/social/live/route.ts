@@ -4,7 +4,7 @@ import type { PostView } from "@/lib/social-store";
 
 // Aggregated /social feed, computed once per TTL on the server instead of
 // in every visitor's browser:
-//   - module cache (10 min) with single-flight recompute, so concurrent
+//   - module cache (3 min) with single-flight recompute, so concurrent
 //     visitors share one aggregation;
 //   - stale cache is served instantly while a recompute runs;
 //   - Cache-Control lets the edge serve it (s-maxage + SWR), so the page
@@ -16,7 +16,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const TTL_MS = 10 * 60 * 1000;
+const TTL_MS = 3 * 60 * 1000;
 
 let cache: { posts: PostView[]; ts: number } | null = null;
 let inflight: Promise<PostView[]> | null = null;
@@ -40,7 +40,7 @@ function respond(posts: PostView[], cacheState: string) {
     { posts, cached: cacheState, generatedAt: new Date().toISOString() },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600",
+        "Cache-Control": "public, s-maxage=180, stale-while-revalidate=3600",
       },
     },
   );

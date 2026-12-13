@@ -43,7 +43,7 @@ export default function ProfileHeader() {
 
       {/* Teklrn icon avatar overlapping the banner */}
       <div className="absolute -bottom-8 left-6 w-20 h-20 rounded-full bg-white p-1 shadow-lg">
-        <img src="/2.2.png" alt="Teklrn" className="w-full h-full object-contain rounded-full" />
+        <img src="/2.2.png" alt="Teklrn" className="w-full h-full object-cover rounded-full" />
       </div>
     </div>
   );

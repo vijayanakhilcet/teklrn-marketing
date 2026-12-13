@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseServer } from "@/lib/supabase";
 
 const CRON_SECRET = process.env.CRON_SECRET || "dev-secret-change-in-production";
 
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     const result = await response.json();
 
     // Clean up old posts (keep last 1000)
-    const { error: deleteError } = await supabase
+    const { error: deleteError } = await (supabaseServer() ?? supabase)
       .from("posts")
       .delete()
       .neq("id", "0")

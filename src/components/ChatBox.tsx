@@ -126,7 +126,7 @@ export default function ChatBox() {
         className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2 rounded-full bg-white text-gray-700 shadow-[0_2px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.18)] hover:bg-gray-50 transition-all cursor-pointer border border-gray-200 px-4 py-3"
         aria-label="Open chat"
       >
-        <img src="/2.2.png" alt="Chat" className="w-8 h-8 object-contain" />
+        <img src="/2.2.png" alt="Chat" className="w-8 h-8 object-cover rounded-full" />
         <span className="font-medium text-sm whitespace-nowrap">Chat with AI</span>
       </button>
 
@@ -140,7 +140,7 @@ export default function ChatBox() {
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
             <div className="flex items-center gap-3">
-              <img src="/2.2.png" alt="Teklrn AI" className="w-8 h-8 object-contain" />
+              <img src="/2.2.png" alt="Teklrn AI" className="w-8 h-8 object-cover rounded-full" />
               <h3 className="text-lg font-medium text-gray-700">Teklrn AI</h3>
             </div>
             <button
@@ -158,7 +158,7 @@ export default function ChatBox() {
           <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 min-h-[200px] bg-white">
               {messages.length === 0 && (
                 <div className="flex flex-col items-center justify-center text-center mt-10 gap-3">
-                  <img src="/2.2.png" alt="Teklrn AI" className="w-10 h-10 object-contain" />
+                  <img src="/2.2.png" alt="Teklrn AI" className="w-10 h-10 object-cover rounded-full" />
                   <p className="text-gray-500 text-base">
                     How can I help you today?
                   </p>
@@ -176,7 +176,7 @@ export default function ChatBox() {
                 </div>
               ) : (
                 <div key={i} className="flex gap-3 justify-start">
-                  <img src="/2.2.png" alt="Teklrn AI" className="w-6 h-6 mt-1 shrink-0 object-contain" />
+                  <img src="/2.2.png" alt="Teklrn AI" className="w-6 h-6 mt-1 shrink-0 object-cover rounded-full" />
                   <div className="max-w-[85%] text-gray-800 text-sm leading-relaxed">
                     {m.image && (
                       <img

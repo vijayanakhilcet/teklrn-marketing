@@ -216,12 +216,24 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
   }
 
   if (isEmbed) {
+    // No player chrome: hide controls/branding and loop. Playback is driven
+    // solely by scroll focus (the manager above), never by the user.
+    const sep = src.includes("?") ? "&" : "?";
+    let embedSrc = src;
+    if (isYouTube) {
+      const ytId = src.match(/embed\/([\w-]+)/)?.[1] ?? "";
+      embedSrc = `${src}${sep}controls=0&modestbranding=1&rel=0&playsinline=1&loop=1${ytId ? `&playlist=${ytId}` : ""}`;
+    } else if (isVimeo) {
+      embedSrc = `${src}${sep}controls=0&loop=1&title=0&byline=0`;
+    } else if (isDaily) {
+      embedSrc = `${src}${sep}controls=0&loop=1`;
+    }
     return (
       <div ref={containerRef} className={baseClasses}>
         {outletLabel}
         <iframe
           ref={iframeRef}
-          src={src}
+          src={embedSrc}
           title="Post video"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
@@ -239,7 +251,7 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
         ref={videoRef}
         src={src}
         muted
-        controls
+        loop
         playsInline
         preload="metadata"
         className="h-full w-full object-contain"

@@ -829,12 +829,15 @@ export async function fetchLive(): Promise<PostView[]> {
 
   const livePosts = await Promise.all(topItems.map(toPost));
 
-  // Merge: DB posts first (persisted), then live posts
+  // Merge and order newest-first (X-style): freshly published/generated
+  // posts land at the top and surface via the pending banner on poll.
   const merged = [...livePosts, ...dbPosts];
   const seen = new Set<string>();
-  return merged.filter((p) => {
+  const deduped = merged.filter((p) => {
     if (seen.has(p.id)) return false;
     seen.add(p.id);
     return true;
-  }).slice(0, 90);
+  });
+  deduped.sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+  return deduped.slice(0, 90);
 }

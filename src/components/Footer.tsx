@@ -9,11 +9,11 @@ export default function Footer() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
           <div className="flex items-center gap-2">
             <img
-              src="/teklrn.webp"
+              src="/2.2.png"
               alt="Teklrn AI logo"
               width={24}
               height={24}
-              className="w-6 h-6 object-contain"
+              className="w-6 h-6 object-cover rounded-full"
             />
             <span className="font-bold text-xl tracking-tight text-white font-mono">
               Teklrn AI
