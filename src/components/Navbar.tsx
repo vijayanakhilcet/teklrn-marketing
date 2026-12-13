@@ -27,9 +27,9 @@ export default function Navbar() {
             <img
               src="/2.2.png"
               alt="Teklrn AI logo"
-              width={48}
-              height={48}
-              className="w-12 h-12 object-contain rounded-full p-[12%]"
+              width={64}
+              height={64}
+              className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 object-contain rounded-full p-1.5"
             />
             <span className="font-bold text-xl tracking-tight text-white font-mono">
               Teklrn AI

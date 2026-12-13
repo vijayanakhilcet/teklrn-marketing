@@ -126,7 +126,7 @@ export default function ChatBox() {
         className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2 rounded-full bg-white text-gray-700 shadow-[0_2px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.18)] hover:bg-gray-50 transition-all cursor-pointer border border-gray-200 px-4 py-3"
         aria-label="Open chat"
       >
-        <img src="/2.2.png" alt="Chat" className="w-8 h-8 object-contain rounded-full p-[12%]" />
+        <img src="/2.2.png" alt="Chat" className="w-10 h-10 shrink-0 object-contain rounded-full p-1" />
         <span className="font-medium text-sm whitespace-nowrap">Chat with AI</span>
       </button>
 
