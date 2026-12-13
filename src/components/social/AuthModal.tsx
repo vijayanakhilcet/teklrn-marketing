@@ -59,7 +59,7 @@ export default function AuthModal({
     <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
       <form onSubmit={submit} className="w-full max-w-sm bg-[#0b0b0d] border border-white/10 rounded-2xl p-6">
         <div className="flex items-center gap-2 mb-4">
-          <img src="/2.2.png" alt="Teklrn" className="w-8 h-8 object-cover rounded-full" />
+          <img src="/2.2.png" alt="Teklrn" className="w-8 h-8 object-contain rounded-full p-[12%]" />
           <h2 className="text-white text-lg font-bold">
             {mode === "in" ? "Sign in to Teklrn Social" : "Create your account"}
           </h2>

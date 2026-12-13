@@ -308,7 +308,9 @@ export async function POST(req: NextRequest) {
         topic = fallback.topic;
       }
 
-      const now = new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24 * 7).toISOString();
+      // Timestamp at generation time (small jitter so a batch orders
+      // naturally): generated posts must land at the TOP of the feed.
+      const now = new Date(Date.now() - Math.random() * 1000 * 60 * 30).toISOString();
 
       // Generated brand posts carry no video: a video is only attached when
       // it belongs to the post itself (its own enclosure or the video

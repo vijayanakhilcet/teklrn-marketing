@@ -186,7 +186,7 @@ function DemoFeed() {
         <aside className="hidden lg:block">
           <div className="sticky top-24 space-y-1">
             <div className="flex items-center gap-2 px-3 py-2 mb-2">
-              <img src="/2.2.png" alt="Teklrn" className="w-8 h-8 object-cover rounded-full" />
+              <img src="/2.2.png" alt="Teklrn" className="w-8 h-8 object-contain rounded-full p-[12%]" />
               <span className="text-white font-bold text-lg tracking-tight">Teklrn Social</span>
             </div>
             {["Home", "Explore", "Notifications", "Bookmarks", "Profile"].map((item, i) => (

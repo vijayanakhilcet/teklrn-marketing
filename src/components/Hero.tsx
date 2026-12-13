@@ -48,7 +48,7 @@ export default function Hero() {
             <img
               src={SHOT}
               alt="Teklrn AI"
-              className="mx-auto block w-72 h-72 lg:w-96 lg:h-96 object-cover rounded-full border border-white/10 shadow-[0_20_40px_-10px_rgba(0,0,0,0.4)]"
+              className="mx-auto block w-72 h-72 lg:w-96 lg:h-96 object-contain rounded-full p-[8%] border border-white/10 shadow-[0_20_40px_-10px_rgba(0,0,0,0.4)]"
             />
           </div>
         </div>

@@ -13,7 +13,7 @@ export default function Footer() {
               alt="Teklrn AI logo"
               width={24}
               height={24}
-              className="w-6 h-6 object-cover rounded-full"
+              className="w-6 h-6 object-contain rounded-full p-[12%]"
             />
             <span className="font-bold text-xl tracking-tight text-white font-mono">
               Teklrn AI

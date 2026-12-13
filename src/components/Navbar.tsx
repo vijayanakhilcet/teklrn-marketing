@@ -29,7 +29,7 @@ export default function Navbar() {
               alt="Teklrn AI logo"
               width={48}
               height={48}
-              className="w-12 h-12 object-cover rounded-full"
+              className="w-12 h-12 object-contain rounded-full p-[12%]"
             />
             <span className="font-bold text-xl tracking-tight text-white font-mono">
               Teklrn AI
