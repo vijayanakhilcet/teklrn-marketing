@@ -37,13 +37,27 @@ const FEEDS: Feed[] = [
   { url: "https://www.sciencedaily.com/rss/top/science.xml", topic: "Science", outlet: "ScienceDaily", weight: 1.0 },
   { url: "https://phys.org/rss-feed/", topic: "Science", outlet: "Phys.org", weight: 1.0 },
   { url: "https://www.nature.com/subjects/scientific-community-and-society/rss.xml", topic: "Science", outlet: "Nature", weight: 1.0 },
-  { url: "https://www.space.com/feeds/all", topic: "Space", outlet: "Space.com", weight: 1.0 },
-  { url: "https://www.spacex.com/updates/rss.xml", topic: "Space", outlet: "SpaceX", weight: 1.2 },
+  { url: "https://www.space.com/feeds/all", topic: "Space", outlet: "Space.com", weight: 1.1 },
+  { url: "https://www.spacex.com/updates/rss", topic: "Space", outlet: "SpaceX", weight: 1.3 },
+  { url: "https://spaceflightnow.com/feed/", topic: "Space", outlet: "Spaceflight Now", weight: 1.2 },
+  { url: "https://www.universetoday.com/feed/", topic: "Space", outlet: "Universe Today", weight: 1.1 },
   { url: "https://www.cnbc.com/id/10001147/device/rss/rss.html", topic: "Finance", outlet: "CNBC Markets", weight: 1.0 },
   { url: "https://www.marketwatch.com/rss/topstories", topic: "Finance", outlet: "MarketWatch", weight: 1.0 },
   { url: "https://www.wsj.com/xml/rss/3_7013.xml", topic: "Finance", outlet: "WSJ", weight: 1.0 },
-  { url: "https://www.espn.com/espn/rss/nfl/news", topic: "Sports", outlet: "ESPN NFL", weight: 1.0 },
-  { url: "https://www.espn.com/espn/rss/nba/news", topic: "Sports", outlet: "ESPN NBA", weight: 1.0 },
+  { url: "https://www.espn.com/espn/rss/nfl/news", topic: "Sports", outlet: "ESPN NFL", weight: 1.1 },
+  { url: "https://www.espn.com/espn/rss/nba/news", topic: "Sports", outlet: "ESPN NBA", weight: 1.1 },
+  { url: "https://www.espn.com/espn/rss/soccer/news", topic: "Sports", outlet: "ESPN FC", weight: 1.1 },
+  { url: "https://www.espn.com/espn/rss/mlb/news", topic: "Sports", outlet: "ESPN MLB", weight: 1.0 },
+  { url: "https://feeds.bbci.co.uk/sport/rss.xml", topic: "Sports", outlet: "BBC Sport", weight: 1.1 },
+  { url: "https://www.cbssports.com/rss/headlines/", topic: "Sports", outlet: "CBS Sports", weight: 1.0 },
+  // Official YouTube channel feeds: each item IS a video (launch streams,
+  // match highlights) published by the profile itself — own-source video.
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCLA_DiR1FfKNvjuUpBHmylQ", topic: "Space", outlet: "NASA", weight: 1.3 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCtI0Hodo5o5dUb67FeUjDeA", topic: "Space", outlet: "SpaceX", weight: 1.3 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCDVYQ4Zhbm3S2dlz7P1GBDg", topic: "Sports", outlet: "NFL", weight: 1.2 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCWJ2lWNubArHWmf3FIHbfcQ", topic: "Sports", outlet: "NBA", weight: 1.2 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCiWLfSweyRNmLpgEHekhoAg", topic: "Sports", outlet: "ESPN", weight: 1.1 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCW6-BQWFA70Dyyc7ZpZ9Xlg", topic: "Sports", outlet: "BBC Sport", weight: 1.1 },
   { url: "https://www.fifa.com/rss/fifa.xml", topic: "Sports", outlet: "FIFA", weight: 1.0 },
   { url: "https://www.polygon.com/rss/index.xml", topic: "Gaming", outlet: "Polygon", weight: 1.0 },
   { url: "https://www.ign.com/rss.xml", topic: "Gaming", outlet: "IGN", weight: 1.0 },
@@ -136,6 +150,9 @@ function strip(html: string) {
 function extractVideoEmbed(item: RssItem): string | undefined {
   const enc = item.enclosure;
   if (enc?.url && enc.type?.startsWith("video/")) return enc.url;
+  // YouTube channel feeds: the item itself is the channel's video.
+  const watch = item.link?.match(/youtube\.com\/watch\?v=([\w-]+)/);
+  if (watch) return `https://www.youtube.com/embed/${watch[1]}`;
   // News feeds often embed the article's player (YouTube/Vimeo/direct MP4)
   // in the item HTML — run the article extractor over the fragment.
   const html = `${item.description ?? ""}\n${item.content ?? ""}`;
@@ -157,7 +174,7 @@ function computeQuality(item: Item, feed: Feed): number {
   if (item.thumb) score += 0.2;
 
   // Boost for known quality outlets
-  const qualityOutlets = ["Reuters", "BBC", "NYT", "Guardian", "Wired", "Ars Technica", "TechCrunch", "The Verge", "NASA", "Nature", "ScienceDaily"];
+  const qualityOutlets = ["Reuters", "BBC", "NYT", "Guardian", "Wired", "Ars Technica", "TechCrunch", "The Verge", "NASA", "Nature", "ScienceDaily", "Spaceflight Now", "BBC Sport", "CBS Sports", "SpaceX"];
   if (qualityOutlets.includes(feed.outlet)) score += 0.3;
   
   // Penalty for very short content (likely spam/clickbait)
@@ -220,7 +237,99 @@ function brandPosterForTopic(topic: string): BrandPoster | undefined {
   return matches[hash(topic) % matches.length];
 }
 
+// Outlet -> its own profile, so a NASA article posts as NASA and a SpaceX
+// update as SpaceX (instead of a random same-topic brand).
+const OUTLET_PROFILE: Record<string, string> = {
+  NASA: "NASA",
+  SpaceX: "SpaceX",
+  "Space.com": "Space.com",
+  "Spaceflight Now": "Spaceflight Now",
+  "Universe Today": "Universe Today",
+  ESPN: "ESPN",
+  NFL: "NFL",
+  NBA: "NBA",
+  "ESPN NFL": "NFL",
+  "ESPN NBA": "NBA",
+  "ESPN FC": "ESPN FC",
+  "ESPN MLB": "MLB",
+  "BBC Sport": "BBC Sport",
+  "CBS Sports": "CBS Sports",
+  FIFA: "FIFA",
+  "Reddit r/spacex": "SpaceX",
+  "Reddit r/nasa": "NASA",
+  "Reddit r/nfl": "NFL",
+  "Reddit r/nba": "NBA",
+  "Reddit r/soccer": "ESPN FC",
+  "Reddit r/Formula1": "Formula 1",
+  "Reddit r/mlb": "MLB",
+};
+
+function profileForOutlet(outlet: string): BrandPoster | undefined {
+  const name = OUTLET_PROFILE[outlet];
+  if (!name) return undefined;
+  return brandPosters.find((p) => p.name === name);
+}
+
+function decodeXmlText(s: string): string {
+  return s
+    .replace(/<!\[CDATA\[|\]\]>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+}
+
+// YouTube channel feeds bypass rss2json (it refuses anonymous conversion of
+// new feeds): fetch the channel RSS XML directly and parse entry titles,
+// watch links, thumbnails and publish dates with simple extraction.
+async function pullYouTubeFeed(feed: Feed): Promise<Item[]> {
+  try {
+    const res = await fetch(feed.url, {
+      next: { revalidate: 300 },
+      headers: { "User-Agent": "TeklrnSocial/1.0" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const items: Item[] = [];
+    for (const entry of xml.split("<entry>").slice(1)) {
+      const title = decodeXmlText(entry.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "").trim();
+      const link = decodeXmlText(entry.match(/<link rel="alternate" href="([^"]+)"/)?.[1] ?? "");
+      const videoId = link.match(/(?:watch\?v=|shorts\/)([\w-]+)/)?.[1];
+      if (!title || !videoId) continue;
+      const published = entry.match(/<published>([^<]+)<\/published>/)?.[1] ?? "";
+      // Ongoing live streams (e.g. ISS views) carry their creation date in
+      // the feed; they are live now, so treat them as current.
+      const itemDate = /^live\b/i.test(title) ? Date.now() : Date.parse(published) || Date.now();
+      const thumb = entry.match(/<media:thumbnail url="([^"]+)"/)?.[1] ?? "";
+      const descRaw = entry.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1] ?? "";
+      const item: Item = {
+        title,
+        link,
+        desc: strip(decodeXmlText(descRaw)).slice(0, 500),
+        thumb: decodeXmlText(thumb),
+        topic: feed.topic,
+        outlet: feed.outlet,
+        date: itemDate,
+        quality: 0,
+        sourceUrl: feed.url,
+      };
+      if (isDuplicate(item)) continue;
+      const quality = computeQuality(item, feed);
+      if (quality < (feed.minQuality ?? 0.3)) continue;
+      markSeen(item);
+      items.push({ ...item, quality, videoEmbed: `https://www.youtube.com/embed/${videoId}` });
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
+
 async function pullFeed(feed: Feed): Promise<Item[]> {
+  if (feed.url.includes("youtube.com/feeds")) return pullYouTubeFeed(feed);
   // Extract domain for rate limiting
   let domain = "";
   try {
@@ -282,6 +391,20 @@ async function pullFeed(feed: Feed): Promise<Item[]> {
   return result ?? [];
 }
 
+// Extract the YouTube/Vimeo embed the Reddit post itself carries (oembed),
+// e.g. an official launch stream on r/spacex. Returns a clean embed URL.
+function redditOembedVideo(p: {
+  secure_media?: { oembed?: { html?: string } } | null;
+  media?: { oembed?: { html?: string } } | null;
+}): string | undefined {
+  const html = p.secure_media?.oembed?.html ?? p.media?.oembed?.html ?? "";
+  const yt = html.match(/youtube(?:-nocookie)?\.com\/embed\/([\w-]+)/i);
+  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
+  const vm = html.match(/player\.vimeo\.com\/video\/(\d+)/i);
+  if (vm) return `https://player.vimeo.com/video/${vm[1]}`;
+  return undefined;
+}
+
 async function pullReddit(): Promise<Item[]> {
   const rateLimitKey = "reddit-api";
   if (!checkRateLimit(rateLimitKey)) {
@@ -307,6 +430,12 @@ async function pullReddit(): Promise<Item[]> {
       { name: "sports", topic: "Sports" },
       { name: "nfl", topic: "Sports" },
       { name: "nba", topic: "Sports" },
+      { name: "spacex", topic: "Space" },
+      { name: "nasa", topic: "Space" },
+      { name: "astrophotography", topic: "Space" },
+      { name: "soccer", topic: "Sports" },
+      { name: "Formula1", topic: "Sports" },
+      { name: "mlb", topic: "Sports" },
     ];
     
     // Subreddits load in parallel (sequential loading could block the
@@ -335,7 +464,12 @@ async function pullReddit(): Promise<Item[]> {
               title: p.title,
               link: `https://reddit.com${p.permalink}`,
               desc: strip(p.selftext || ""),
-              thumb: p.thumbnail && p.thumbnail.startsWith("http") ? p.thumbnail : "",
+              // Full-size preview when Reddit provides one (planet/rocket
+              // shots); the 140px thumbnail otherwise. upgradeImageUrl /
+              // isHighResImage in toPost enforce the >=1024 gate.
+              thumb:
+                p.preview?.images?.[0]?.source?.url?.replace(/&amp;/g, "&") ??
+                (p.thumbnail && p.thumbnail.startsWith("http") ? p.thumbnail : ""),
               topic: sub.topic,
               outlet: `Reddit r/${sub.name}`,
               date: p.created_utc * 1000,
@@ -353,8 +487,13 @@ async function pullReddit(): Promise<Item[]> {
             out.push({
               ...item,
               quality,
-              // Only the Reddit post's own video (if any) — never a stock clip.
-              videoEmbed: p.secure_media?.reddit_video?.fallback_url ?? p.media?.reddit_video?.fallback_url,
+              // Only the Reddit post's own video: a Reddit-hosted clip, or
+              // the YouTube/Vimeo video the post itself links via oembed
+              // (launch streams, highlights). Never a stock clip.
+              videoEmbed:
+                p.secure_media?.reddit_video?.fallback_url ??
+                p.media?.reddit_video?.fallback_url ??
+                redditOembedVideo(p),
             });
           }
         } catch {
@@ -568,6 +707,42 @@ function generateBrandPosts(): Item[] {
       outlet: "Amazon",
       date: now - 1000 * 60 * 390,
     },
+    {
+      title: "Starship completes full-stack flight test with booster catch",
+      link: "https://www.spacex.com/updates/",
+      desc: "The largest flying object ever built lifted off, reached orbit velocity, and returned its Super Heavy booster to the launch tower arms. Planet-scale engineering, live. Tap through for launch coverage and replays.",
+      thumb: "",
+      topic: "Space",
+      outlet: "SpaceX",
+      date: now - 1000 * 60 * 20,
+    },
+    {
+      title: "Artemis crew begins final rehearsals for lunar flyby",
+      link: "https://www.nasa.gov/mission/artemis-ii/",
+      desc: "Four astronauts are running the full countdown sequence around the Orion capsule ahead of the first crewed trip around the Moon in over 50 years. Views from deep space are about to get personal again.",
+      thumb: "",
+      topic: "Space",
+      outlet: "NASA",
+      date: now - 1000 * 60 * 50,
+    },
+    {
+      title: "Knockout drama: underdogs stun champions in stoppage time",
+      link: "https://feeds.bbci.co.uk/sport/rss.xml",
+      desc: "A winner deep into added time flipped the tie and emptied the stadium into delirium. Highlights, breakdowns and everything the scoreline won't tell you — follow the thread live.",
+      thumb: "",
+      topic: "Sports",
+      outlet: "BBC Sport",
+      date: now - 1000 * 60 * 35,
+    },
+    {
+      title: "Under the lights: Grand Prix weekend builds to a photo finish",
+      link: "https://www.formula1.com/",
+      desc: "Qualifying laps were separated by hundredths as night practice reshuffled the order. Engines, strategy calls and a pit lane gamble set up Sunday's title fight.",
+      thumb: "",
+      topic: "Sports",
+      outlet: "Formula 1",
+      date: now - 1000 * 60 * 70,
+    },
   ];
   return brandPosts;
 }
@@ -586,7 +761,7 @@ function toProfile(persona: Persona): Profile {
 }
 
 async function toPost(item: Item): Promise<PostView> {
-  const brandPoster = brandPosterForTopic(item.topic);
+  const brandPoster = profileForOutlet(item.outlet) ?? brandPosterForTopic(item.topic);
   const persona = brandPoster ?? personas[hash(item.link) % personas.length]!;
   const hashtags = (brandPoster?.hashtags ?? []).slice(0, 3).join(" ") ?? "";
   const body = item.desc && item.desc.length > 40 ? `${item.title}\n\n${item.desc}\n\n${hashtags}` : `${item.title}\n\n${hashtags}`;
@@ -677,6 +852,10 @@ async function enrichArticleVideos(items: Item[]): Promise<void> {
     (it) => !it.videoEmbed && it.link.startsWith("http") && !brandLinks.has(it.link),
   );
   const missing = targets.filter((it) => !articleVideoCache.has(it.link));
+  // Prioritize Space/Sports article lookups (launch streams, highlights) —
+  // same total fetch budget and timeouts, just ordered first.
+  const priority = (it: Item) => (it.topic === "Space" || it.topic === "Sports" ? 1 : 0);
+  missing.sort((a, b) => priority(b) - priority(a));
 
   const base = apiBaseUrl();
   for (let i = 0; i < missing.length; i += 20) {
@@ -761,6 +940,11 @@ async function pullFacebook(): Promise<Item[]> {
 }
 
 export async function fetchLive(): Promise<PostView[]> {
+  // Dedupe sets are per-aggregation: without resetting, a warm server
+  // process would progressively drop every source it has already seen.
+  SEEN_TITLES.clear();
+  SEEN_LINKS.clear();
+
   // Fetch persisted brand posts from API (avoids client-side Supabase issues)
   let dbPosts: PostView[] = [];
   try {
@@ -809,20 +993,99 @@ export async function fetchLive(): Promise<PostView[]> {
   items = items
     .filter((it) => !isLowEffort(it))
     .filter((it) => (it.quality ?? 0.5) >= 0.3)
-    .filter((it) => now - it.date < MAX_AGE)
+    // Videos are evergreen (a Starship flight from three weeks ago is
+    // still headline material): allow them a longer window vs 7d for text —
+    // 90 days for Space (launch cadence is sparse), 30 days otherwise.
+    .filter((it) => {
+      const age = now - it.date;
+      if (age < MAX_AGE) return true;
+      if (!it.videoEmbed) return false;
+      const limit = it.topic === "Space" ? 90 : 30;
+      return age < limit * 24 * 60 * 60 * 1000;
+    })
     .filter((it) => it.title.length >= 15);
 
   // Add brand posts
   items = items.concat(generateBrandPosts());
 
   // Sort by quality * recency; posts that already carry their own video
-  // get a boost so video-rich items make the cut more often.
-  const scoreOf = (it: Item) =>
-    (it.quality ?? 0.5) * (1 / (1 + (now - it.date) / (24 * 60 * 60 * 1000))) +
-    (it.videoEmbed ? 0.2 : 0);
+  // get a boost so video-rich items make the cut more often. Space and
+  // Sports get a further boost — they are headline verticals (launches,
+  // planet views, match highlights) and must reliably fill the feed.
+  const scoreOf = (it: Item) => {
+    const ageDays = (now - it.date) / (24 * 60 * 60 * 1000);
+    const effectiveAge = it.videoEmbed ? Math.min(ageDays, 7) : ageDays;
+    return (
+      (it.quality ?? 0.5) * (1 / (1 + effectiveAge)) +
+      (it.videoEmbed ? 0.2 : 0) +
+      (it.topic === "Space" || it.topic === "Sports" ? 0.25 : 0)
+    );
+  };
   items.sort((a, b) => scoreOf(b) - scoreOf(a));
 
   const topItems = items.slice(0, 56);
+
+  // Guarantee minimum Space/Sports representation in the top 56 by swapping
+  // in the best remaining items of those topics (total size unchanged, so
+  // server enrichment cost and client payload are unaffected).
+  const ensureTopicQuota = (topic: string, quota: number, preferVideo = false) => {
+    // Candidates in score order (items is sorted), optionally video-first:
+    // launch/highlight videos should win quota slots over text items.
+    const candidates = preferVideo
+      ? [...items].sort((a, b) => Number(!!b.videoEmbed) - Number(!!a.videoEmbed))
+      : items;
+    for (const cand of candidates) {
+      if (topItems.filter((i) => i.topic === topic).length >= quota) break;
+      if (cand.topic !== topic || topItems.includes(cand)) continue;
+      for (let idx = topItems.length - 1; idx >= 0; idx--) {
+        const t = topItems[idx];
+        if (t && t.topic !== "Space" && t.topic !== "Sports") {
+          topItems.splice(idx, 1, cand);
+          break;
+        }
+      }
+    }
+  };
+  ensureTopicQuota("Space", 12, true);
+  ensureTopicQuota("Sports", 10);
+  // Cap Sports: channel feeds upload daily, so boosts alone would flood the
+  // top 56. Swap excess (oldest-ranked) Sports items for the best remaining
+  // non-Sports items, then re-guarantee the Space minimum.
+  const MAX_SPORTS_TOP = 20;
+  while (topItems.filter((i) => i.topic === "Sports").length > MAX_SPORTS_TOP) {
+    const cand = items.find((i) => i.topic !== "Sports" && !topItems.includes(i));
+    if (!cand) break;
+    let replaced = false;
+    for (let idx = topItems.length - 1; idx >= 0; idx--) {
+      if (topItems[idx]?.topic === "Sports") {
+        topItems.splice(idx, 1, cand);
+        replaced = true;
+        break;
+      }
+    }
+    if (!replaced) break;
+  }
+  ensureTopicQuota("Space", 12, true);
+  // Per-outlet floor for SpaceX (sparse upload cadence): its launch videos
+  // must appear even when fresher NASA/Space.com items outrank them.
+  const ensureOutletQuota = (outlet: string, quota: number) => {
+    const candidates = [...items].sort(
+      (a, b) => Number(!!b.videoEmbed) - Number(!!a.videoEmbed)
+    );
+    for (const cand of candidates) {
+      if (topItems.filter((i) => i.outlet === outlet).length >= quota) break;
+      if (cand.outlet !== outlet || topItems.includes(cand)) continue;
+      for (let idx = topItems.length - 1; idx >= 0; idx--) {
+        const t = topItems[idx];
+        if (t && t.topic !== "Space" && t.topic !== "Sports") {
+          topItems.splice(idx, 1, cand);
+          break;
+        }
+      }
+    }
+  };
+  ensureOutletQuota("SpaceX", 2);
+  topItems.sort((a, b) => scoreOf(b) - scoreOf(a));
 
   // Attach the video embedded in each linked news article itself
   // (server-side fetch — article pages block browser CORS).
@@ -840,5 +1103,23 @@ export async function fetchLive(): Promise<PostView[]> {
     return true;
   });
   deduped.sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
-  return deduped.slice(0, 90);
+  if (deduped.length <= 90) return deduped;
+  // Newest-first slice to 90, but never drop a Space/Sports video (evergreen
+  // launches/highlights can be weeks old) — swap it in for the oldest
+  // non-video post instead.
+  const selected = deduped.slice(0, 90);
+  const isSpaceSportsVideo = (p: PostView) =>
+    !!p.video && (p.topic === "Space" || p.topic === "Sports");
+  for (const cand of deduped.slice(90)) {
+    if (!isSpaceSportsVideo(cand)) continue;
+    for (let idx = selected.length - 1; idx >= 0; idx--) {
+      const t = selected[idx];
+      if (t && !isSpaceSportsVideo(t)) {
+        selected.splice(idx, 1, cand);
+        break;
+      }
+    }
+  }
+  selected.sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+  return selected;
 }
