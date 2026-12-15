@@ -198,6 +198,26 @@ export default function RealFeed() {
     return res;
   }
 
+  // Invite friends: native share sheet where available, clipboard otherwise.
+  async function inviteFriends() {
+    const url = "https://teklrn.com/social";
+    const text =
+      "Teklrn Social — the internet's posts refreshed every 10 minutes, with brand-free videos that play as you scroll. Try it:";
+    let shared = false;
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: "Teklrn Social", text, url });
+        shared = true;
+      } else {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        shared = true;
+      }
+    } catch {
+      // User dismissed the share sheet (or clipboard unavailable) — no XP.
+    }
+    if (shared) gain("share", "Invited a friend");
+  }
+
   const gainRef = useRef(gain);
   useEffect(() => {
     gainRef.current = gain;
@@ -1160,6 +1180,19 @@ export default function RealFeed() {
               <a href="/billing?plan=pro" className="mt-3 block text-center rounded-full bg-brand-blue text-white text-sm font-semibold py-2 hover:bg-brand-blueDark transition-colors">
                 Subscribe — $10/mo
               </a>
+            </div>
+
+            <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
+              <span className="text-white font-bold text-base">Invite friends</span>
+              <p className="text-gray-400 text-xs mt-1 leading-relaxed">
+                The feed hits different with your people on it. Share Teklrn Social and earn XP.
+              </p>
+              <button
+                onClick={() => void inviteFriends()}
+                className="mt-3 w-full rounded-full border border-white/15 text-gray-200 text-xs font-semibold py-1.5 hover:border-white/35 transition-colors"
+              >
+                Share Teklrn Social
+              </button>
             </div>
 
             <AdSlot format="vertical" />

@@ -148,6 +148,9 @@ export default function Footer() {
         <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center text-xs text-gray-500">
           <p>© {new Date().getFullYear()} Teklrn AI. MIT License.</p>
           <div className="flex gap-6 mt-4 md:mt-0">
+            <Link href="/privacy" className="hover:text-white transition-colors">
+              Privacy
+            </Link>
             <a
               href="https://github.com/Teklrn-Org/kilocode"
               target="_blank"
