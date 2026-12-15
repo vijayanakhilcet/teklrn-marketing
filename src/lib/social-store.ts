@@ -25,6 +25,7 @@ export type PostView = {
   liked: boolean;
   reposted: boolean;
   video?: string;
+  _meta?: { outlet: string; sourceLink: string; quality?: number };
 };
 
 export type CommentView = {

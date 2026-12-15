@@ -3,7 +3,17 @@ import type { PostView, Profile } from "@/lib/social-store";
 import { fetchMediaForTopic, isHighResImage, upgradeImageUrl } from "@/app/social/images";
 import { extractVideoFromHtml } from "@/lib/article-video";
 
-type Feed = { url: string; topic: string; outlet: string; weight?: number; minQuality?: number };
+type Feed = {
+  url: string;
+  topic: string;
+  outlet: string;
+  weight?: number;
+  minQuality?: number;
+  // Interview shows: keep only videos that are interviews with a named tech
+  // personality (see matchTechPersonality), skip Shorts, cap items kept.
+  interview?: boolean;
+  maxItems?: number;
+};
 
 const FEEDS: Feed[] = [
   // Major news outlets
@@ -58,6 +68,15 @@ const FEEDS: Feed[] = [
   { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCWJ2lWNubArHWmf3FIHbfcQ", topic: "Sports", outlet: "NBA", weight: 1.2 },
   { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCiWLfSweyRNmLpgEHekhoAg", topic: "Sports", outlet: "ESPN", weight: 1.1 },
   { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCW6-BQWFA70Dyyc7ZpZ9Xlg", topic: "Sports", outlet: "BBC Sport", weight: 1.1 },
+  // Tech-personality interview shows (custom profiles): each item IS the
+  // channel's own published interview video, filtered to conversations with
+  // a named tech personality and capped so one show's clip uploads cannot
+  // flood the feed. Skips Shorts; interviews are evergreen (90d window).
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCJIfeSCssxSC_Dhc5s7woww", topic: "Tech", outlet: "Lex Fridman", weight: 1.3, interview: true, maxItems: 2 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCZa18YV7qayTh-MRIrBhDpA", topic: "Tech", outlet: "Dwarkesh Podcast", weight: 1.3, interview: true, maxItems: 2 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCESLZhusAkFfsNsApnjF_Cg", topic: "Tech", outlet: "All-In Podcast", weight: 1.2, interview: true, maxItems: 2 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCvJJ_dzjViJCoLf5uKUTwoA", topic: "Tech", outlet: "CNBC Television", weight: 1.2, interview: true, maxItems: 2 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCUMZ7gohGI9HcU9VNsr2FJQ", topic: "Tech", outlet: "Bloomberg Originals", weight: 1.2, interview: true, maxItems: 2 },
   { url: "https://www.fifa.com/rss/fifa.xml", topic: "Sports", outlet: "FIFA", weight: 1.0 },
   { url: "https://www.polygon.com/rss/index.xml", topic: "Gaming", outlet: "Polygon", weight: 1.0 },
   { url: "https://www.ign.com/rss.xml", topic: "Gaming", outlet: "IGN", weight: 1.0 },
@@ -84,7 +103,58 @@ type Item = {
   videoEmbed?: string;
   quality?: number;
   sourceUrl?: string;
+  // Interview posts: the named tech personality the video features.
+  guest?: string;
 };
+
+// Tech personalities whose interviews surface in the feed. Full names match
+// anywhere in the title/description; distinctive surnames match on their own
+// (generic surnames like Cook/Gates/Ng/Li require the full name).
+const TECH_PERSONALITIES = [
+  "Elon Musk", "Sam Altman", "Satya Nadella", "Sundar Pichai", "Jensen Huang",
+  "Mark Zuckerberg", "Tim Cook", "Jeff Bezos", "Andy Jassy", "Dario Amodei",
+  "Demis Hassabis", "Yann LeCun", "Patrick Collison", "Brian Chesky",
+  "Marc Benioff", "Larry Ellison", "Bill Gates", "Aravind Srinivas",
+  "Alexander Karp", "Mustafa Suleyman", "Reid Hoffman", "Larry Page",
+  "Sergey Brin", "Marc Andreessen", "Ilya Sutskever", "Geoffrey Hinton",
+  "Yoshua Bengio", "Daniel Kokotajlo", "Naval Ravikant", "Andrew Ng",
+  "Fei-Fei Li", "Chamath Palihapitiya", "David Sacks", "Jason Calacanis",
+  "David Friedberg", "Paul Graham", "Paul Christiano", "Jason Fried",
+  "Ali Ghodsi", "Ted Sarandos", "Vinod Khosla", "Warren Buffett",
+];
+const DISTINCTIVE_SURNAMES = [
+  "Musk", "Altman", "Nadella", "Pichai", "Huang", "Zuckerberg", "Bezos",
+  "Jassy", "Amodei", "Hassabis", "LeCun", "Collison", "Chesky", "Benioff",
+  "Ellison", "Srinivas", "Karp", "Suleyman", "Andreessen", "Sutskever",
+  "Hinton", "Bengio", "Kokotajlo", "Ravikant", "Palihapitiya", "Sacks",
+  "Calacanis", "Friedberg", "Christiano", "Ghodsi", "Sarandos", "Khosla",
+  "Buffett",
+];
+const PERSONALITY_PATTERNS = [
+  ...TECH_PERSONALITIES.map((name) => ({
+    label: name,
+    re: new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
+  })),
+  ...DISTINCTIVE_SURNAMES.map((name) => ({
+    label: name,
+    re: new RegExp(`\\b${name}\\b`, "i"),
+  })),
+];
+
+function matchTechPersonality(text: string): string | null {
+  for (const p of PERSONALITY_PATTERNS) {
+    if (p.re.test(text)) return p.label;
+  }
+  return null;
+}
+
+const INTERVIEW_OUTLETS = new Set([
+  "Lex Fridman",
+  "Dwarkesh Podcast",
+  "All-In Podcast",
+  "CNBC Television",
+  "Bloomberg Originals",
+]);
 
 const SEEN_TITLES = new Set<string>();
 const SEEN_LINKS = new Set<string>();
@@ -341,6 +411,12 @@ const OUTLET_PROFILE: Record<string, string> = {
   "Reddit r/soccer": "ESPN FC",
   "Reddit r/Formula1": "Formula 1",
   "Reddit r/mlb": "MLB",
+  // Tech-personality interview shows (custom profiles)
+  "Lex Fridman": "Lex Fridman",
+  "Dwarkesh Podcast": "Dwarkesh Podcast",
+  "All-In Podcast": "All-In Podcast",
+  "CNBC Television": "CNBC",
+  "Bloomberg Originals": "Bloomberg",
 };
 
 function profileForOutlet(outlet: string, topic: string): BrandPoster | undefined {
@@ -392,12 +468,23 @@ async function pullYouTubeFeed(feed: Feed): Promise<Item[]> {
       const link = decodeXmlText(entry.match(/<link rel="alternate" href="([^"]+)"/)?.[1] ?? "");
       const videoId = link.match(/(?:watch\?v=|shorts\/)([\w-]+)/)?.[1];
       if (!title || !videoId) continue;
+      // Interview shows publish one conversation as many Shorts/clips:
+      // keep full-length interview videos only.
+      if (feed.interview && link.includes("/shorts/")) continue;
       const published = entry.match(/<published>([^<]+)<\/published>/)?.[1] ?? "";
       // Ongoing live streams (e.g. ISS views) carry their creation date in
       // the feed; they are live now, so treat them as current.
       const itemDate = /^live\b/i.test(title) ? Date.now() : Date.parse(published) || Date.now();
       const thumb = entry.match(/<media:thumbnail url="([^"]+)"/)?.[1] ?? "";
       const descRaw = entry.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1] ?? "";
+      // Interview feeds: the video must feature a named tech personality
+      // (matched against the full title + description, where guests are
+      // credited) — everything else from these channels is skipped.
+      let guest: string | undefined;
+      if (feed.interview) {
+        guest = matchTechPersonality(`${title} ${decodeXmlText(descRaw)}`) ?? undefined;
+        if (!guest) continue;
+      }
       // YouTube descriptions are boilerplate link lists: clean them, and
       // skip low-substance items (tiny Shorts captions with no real text) —
       // better posts take their place via ranking/quotas.
@@ -413,6 +500,7 @@ async function pullYouTubeFeed(feed: Feed): Promise<Item[]> {
         date: itemDate,
         quality: 0,
         sourceUrl: feed.url,
+        guest,
       };
       if (isDuplicate(item)) continue;
       const quality = computeQuality(item, feed);
@@ -420,7 +508,9 @@ async function pullYouTubeFeed(feed: Feed): Promise<Item[]> {
       markSeen(item);
       items.push({ ...item, quality, videoEmbed: `https://www.youtube.com/embed/${videoId}` });
     }
-    return items;
+    // One conversation ships as a burst of clips: cap each show so a single
+    // guest cannot occupy the whole feed (newest matches win).
+    return feed.maxItems ? items.slice(0, feed.maxItems) : items;
   } catch {
     return [];
   }
@@ -864,7 +954,9 @@ function toProfile(persona: Persona): Profile {
 async function toPost(item: Item): Promise<PostView> {
   const brandPoster = profileForOutlet(item.outlet, item.topic) ?? brandPosterForTopic(item.topic);
   const persona = brandPoster ?? personas[hash(item.link) % personas.length]!;
-  const hashtags = (brandPoster?.hashtags ?? []).slice(0, 3).join(" ") ?? "";
+  // Interview posts lead with the guest personality's hashtag.
+  const guestTag = item.guest ? `#${item.guest.replace(/[^A-Za-z0-9]/g, "")}` : "";
+  const hashtags = [guestTag, ...(brandPoster?.hashtags ?? [])].filter(Boolean).slice(0, 3).join(" ");
   const body = item.desc && item.desc.length > 40 ? `${item.title}\n\n${item.desc}\n\n${hashtags}` : `${item.title}\n\n${hashtags}`;
 
   // Video: ONLY the post's own source video (RSS enclosure/embed, the
@@ -1096,12 +1188,13 @@ export async function fetchLive(): Promise<PostView[]> {
     .filter((it) => (it.quality ?? 0.5) >= 0.3)
     // Videos are evergreen (a Starship flight from three weeks ago is
     // still headline material): allow them a longer window vs 7d for text —
-    // 90 days for Space (launch cadence is sparse), 30 days otherwise.
+    // 90 days for Space (launch cadence is sparse) and for tech interviews
+    // (long-form conversations stay relevant), 30 days otherwise.
     .filter((it) => {
       const age = now - it.date;
       if (age < MAX_AGE) return true;
       if (!it.videoEmbed) return false;
-      const limit = it.topic === "Space" ? 90 : 30;
+      const limit = it.topic === "Space" || it.guest ? 90 : 30;
       return age < limit * 24 * 60 * 60 * 1000;
     })
     .filter((it) => it.title.length >= 15);
@@ -1119,6 +1212,7 @@ export async function fetchLive(): Promise<PostView[]> {
     return (
       (it.quality ?? 0.5) * (1 / (1 + effectiveAge)) +
       (it.videoEmbed ? 0.2 : 0) +
+      (it.guest ? 0.08 : 0) +
       (it.topic === "Space" || it.topic === "Sports" ? 0.25 : 0)
     );
   };
@@ -1197,7 +1291,7 @@ export async function fetchLive(): Promise<PostView[]> {
       if (cand.outlet !== outlet || topItems.includes(cand)) continue;
       for (let idx = topItems.length - 1; idx >= 0; idx--) {
         const t = topItems[idx];
-        if (t && t.topic !== "Space" && t.topic !== "Sports") {
+        if (t && t.topic !== "Space" && t.topic !== "Sports" && !t.guest) {
           topItems.splice(idx, 1, cand);
           break;
         }
@@ -1205,6 +1299,9 @@ export async function fetchLive(): Promise<PostView[]> {
     }
   };
   ensureOutletQuota("SpaceX", 2);
+  // One floor slot per interview show: a tech-personality conversation must
+  // surface in the top 56 even when a same-week news burst outranks it.
+  for (const outlet of Array.from(INTERVIEW_OUTLETS)) ensureOutletQuota(outlet, 1);
   topItems.sort((a, b) => scoreOf(b) - scoreOf(a));
 
   // Attach the video embedded in each linked news article itself
@@ -1224,12 +1321,15 @@ export async function fetchLive(): Promise<PostView[]> {
   });
   deduped.sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
   if (deduped.length <= 90) return deduped;
-  // Newest-first slice to 90, but never drop a Space/Sports video (evergreen
-  // launches/highlights can be weeks old) — swap it in for the oldest
-  // non-video post instead.
+  // Newest-first slice to 90, but never drop a Space/Sports video or a
+  // tech-personality interview (both are evergreen — they can be weeks old)
+  // — swap it in for the oldest non-video post instead.
   const selected = deduped.slice(0, 90);
   const isSpaceSportsVideo = (p: PostView) =>
-    !!p.video && (p.topic === "Space" || p.topic === "Sports");
+    !!p.video &&
+    (p.topic === "Space" ||
+      p.topic === "Sports" ||
+      (p._meta?.outlet != null && INTERVIEW_OUTLETS.has(p._meta.outlet)));
   for (const cand of deduped.slice(90)) {
     if (!isSpaceSportsVideo(cand)) continue;
     for (let idx = selected.length - 1; idx >= 0; idx--) {

@@ -988,7 +988,39 @@ export const brandPosters: BrandPoster[] = [
     verified: true,
     logo: "https://www.google.com/s2/favicons?domain=openai.com&sz=64",
     topic: "AI",
-    hashtags: ["#Sora", "#VideoAI", "#OpenAI", "#Generative"],
+    hashtags: ["#Sora", "#VideoAI", "#Generative", "#Creative"],
+  },
+  // Tech-personality interview shows (custom profiles): their YouTube feeds
+  // post long-form interview videos here, filtered to named tech guests.
+  {
+    name: "Lex Fridman",
+    handle: "lexfridman",
+    from: "#000000",
+    to: "#3a3a3a",
+    verified: true,
+    logo: "https://www.google.com/s2/favicons?domain=lexfridman.com&sz=64",
+    topic: "Tech",
+    hashtags: ["#LexFridman", "#AI", "#Podcast"],
+  },
+  {
+    name: "Dwarkesh Podcast",
+    handle: "DwarkeshPod",
+    from: "#5b21b6",
+    to: "#312e81",
+    verified: true,
+    logo: "https://www.google.com/s2/favicons?domain=dwarkesh.com&sz=64",
+    topic: "Tech",
+    hashtags: ["#Dwarkesh", "#AI", "#Podcast"],
+  },
+  {
+    name: "All-In Podcast",
+    handle: "theallinpod",
+    from: "#d97706",
+    to: "#92400e",
+    verified: true,
+    logo: "https://www.google.com/s2/favicons?domain=allinpodcast.com&sz=64",
+    topic: "Tech",
+    hashtags: ["#AllInPodcast", "#Tech", "#Markets"],
   },
 ];
 
