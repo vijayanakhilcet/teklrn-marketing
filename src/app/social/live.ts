@@ -266,6 +266,59 @@ function brandPosterForTopic(topic: string): BrandPoster | undefined {
 // Outlet -> its own profile, so a NASA article posts as NASA and a SpaceX
 // update as SpaceX (instead of a random same-topic brand).
 const OUTLET_PROFILE: Record<string, string> = {
+  // News / tech / science / finance / culture feeds (exact FEEDS outlet names)
+  BBC: "BBC World",
+  NYT: "New York Times",
+  TechCrunch: "TechCrunch",
+  "The Verge": "The Verge",
+  "The Verge AI": "The Verge",
+  Wired: "Wired",
+  Guardian: "Guardian",
+  CNBC: "CNBC",
+  "CNBC Markets": "CNBC",
+  Reuters: "Reuters",
+  Engadget: "Engadget",
+  "Ars Technica": "Ars Technica",
+  Axios: "Axios",
+  Bloomberg: "Bloomberg",
+  "Financial Times": "Financial Times",
+  "VentureBeat AI": "VentureBeat",
+  "AI News": "AI News",
+  ScienceDaily: "ScienceDaily",
+  "Phys.org": "Phys.org",
+  Nature: "Nature",
+  MarketWatch: "MarketWatch",
+  WSJ: "Wall Street Journal",
+  Polygon: "Polygon",
+  IGN: "IGN",
+  GameSpot: "GameSpot",
+  Pitchfork: "Pitchfork",
+  "Rolling Stone": "Rolling Stone",
+  Billboard: "Billboard",
+  NPR: "NPR",
+  "NPR Science": "NPR",
+  "NPR Business": "NPR",
+  HN: "Hacker News",
+  "Dev.to": "Dev.to",
+  "Facebook/TechCrunch": "TechCrunch",
+  "Facebook/NASA": "NASA",
+  "Facebook/Reuters": "Reuters",
+  // Generated brand-post outlets
+  YouTube: "YouTube",
+  Instagram: "Instagram",
+  TikTok: "TikTok",
+  Meta: "Meta",
+  LinkedIn: "LinkedIn",
+  Discord: "Discord",
+  Reddit: "Reddit",
+  Netflix: "Netflix",
+  Tesla: "Tesla",
+  OpenAI: "OpenAI",
+  NVIDIA: "NVIDIA",
+  Apple: "Apple",
+  Disney: "Disney",
+  Amazon: "Amazon",
+  // Space
   NASA: "NASA",
   SpaceX: "SpaceX",
   "Space.com": "Space.com",
@@ -290,10 +343,24 @@ const OUTLET_PROFILE: Record<string, string> = {
   "Reddit r/mlb": "MLB",
 };
 
-function profileForOutlet(outlet: string): BrandPoster | undefined {
+function profileForOutlet(outlet: string, topic: string): BrandPoster | undefined {
   const name = OUTLET_PROFILE[outlet];
-  if (!name) return undefined;
-  return brandPosters.find((p) => p.name === name);
+  if (name) return brandPosters.find((p) => p.name === name);
+  // Reddit communities without a flagship mapping get their own r/ profile.
+  if (outlet.startsWith("Reddit r/")) {
+    const sub = outlet.slice("Reddit r/".length);
+    return {
+      name: `r/${sub}`,
+      handle: sub,
+      from: "#ff4500",
+      to: "#e03d00",
+      verified: false,
+      logo: "https://www.google.com/s2/favicons?domain=reddit.com&sz=64",
+      topic,
+      hashtags: [],
+    };
+  }
+  return undefined;
 }
 
 function decodeXmlText(s: string): string {
@@ -795,7 +862,7 @@ function toProfile(persona: Persona): Profile {
 }
 
 async function toPost(item: Item): Promise<PostView> {
-  const brandPoster = profileForOutlet(item.outlet) ?? brandPosterForTopic(item.topic);
+  const brandPoster = profileForOutlet(item.outlet, item.topic) ?? brandPosterForTopic(item.topic);
   const persona = brandPoster ?? personas[hash(item.link) % personas.length]!;
   const hashtags = (brandPoster?.hashtags ?? []).slice(0, 3).join(" ") ?? "";
   const body = item.desc && item.desc.length > 40 ? `${item.title}\n\n${item.desc}\n\n${hashtags}` : `${item.title}\n\n${hashtags}`;
