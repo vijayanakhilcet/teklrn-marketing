@@ -27,6 +27,7 @@ export default function RealPost({
   onFollow,
   onBookmark,
   onShare,
+  onReport,
 }: {
   pv: PostView;
   me: Profile;
@@ -40,6 +41,7 @@ export default function RealPost({
   onFollow: () => void;
   onBookmark?: () => void;
   onShare?: () => void;
+  onReport?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -197,6 +199,12 @@ export default function RealPost({
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-0.482-0.114-0.938-0.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.368-2.684m0 0a3 3 0 11-5.368 2.684zm0 9.316a3 3 0 105.368 2.684z" /></svg>
               Share
             </button>
+            {onReport && (
+              <button onClick={onReport} aria-label="Report post" className="flex items-center gap-1.5 hover:text-red-400 transition-all active:scale-110">
+                <span className="text-[16px]">🚩</span>
+                <span className="text-[11px] font-medium">Report</span>
+              </button>
+            )}
             <button onClick={onBookmark} aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} className={`flex items-center gap-1.5 transition-all active:scale-110 ${bookmarked ? "text-brand-blue" : "hover:text-brand-blue"}`}>
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill={bookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>
             </button>

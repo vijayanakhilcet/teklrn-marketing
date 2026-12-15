@@ -6,8 +6,10 @@ import AdSlot from "@/components/social/AdSlot";
 import Avatar from "@/components/social/Avatar";
 import AuthModal from "@/components/social/AuthModal";
 import RealPost from "@/components/social/RealPost";
+import SponsoredPost from "@/components/social/SponsoredPost";
 import { VideoProvider } from "@/components/social/VideoContext";
 import { fetchLive } from "@/app/social/live";
+import { sponsors } from "@/app/social/data";
 import { type PostView, type Profile } from "@/lib/social-store";
 import {
   award,
@@ -45,6 +47,20 @@ function loadInterests(): string[] {
 
 function saveInterests(val: string[]) {
   try { localStorage.setItem("teklrn-social-interests", JSON.stringify(val)); } catch {}
+}
+
+const REPORTED_KEY = "teklrn-social-reported-v1";
+function loadReported(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = localStorage.getItem(REPORTED_KEY);
+    if (raw) return new Set(JSON.parse(raw));
+  } catch {}
+  return new Set();
+}
+function saveReported(val: Set<string>) {
+  if (typeof window === "undefined") return;
+  try { localStorage.setItem(REPORTED_KEY, JSON.stringify(Array.from(val))); } catch {}
 }
 
 function loadCached(key: string): PostView[] {
@@ -126,6 +142,8 @@ export default function RealFeed() {
   const [tabMode, setTabMode] = useState<"foryou" | "videos" | "saved">("foryou");
   const [authorFilter, setAuthorFilter] = useState<string>("");
   const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [reported, setReported] = useState<Set<string>>(loadReported());
+  const reportedRef = useRef<Set<string>>(loadReported());
   const [engagement, setEngagement] = useState<EngagementState>(defaultEngagement);
   const [xpToast, setXpToast] = useState<{ id: number; text: string } | null>(null);
   const [seenAuthors, setSeenAuthors] = useState<string[]>([]);
@@ -179,6 +197,17 @@ export default function RealFeed() {
     setXpToast({ id: Date.now(), text });
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setXpToast(null), 2400);
+  }
+
+  function hidePost(postId: string) {
+    setReported((prev) => {
+      const next = new Set(prev);
+      next.add(postId);
+      saveReported(next);
+      reportedRef.current = next;
+      return next;
+    });
+    showToast("Post hidden · reported for review");
   }
 
   function applyAward(action: Exclude<EngagementAction, "visit">) {
@@ -565,7 +594,7 @@ export default function RealFeed() {
   if (authorFilter) filteredFeed = filteredFeed.filter((p) => p.author?.id === authorFilter);
   if (tabMode === "videos") filteredFeed = filteredFeed.filter((p) => !!p.video);
   if (tabMode === "saved") filteredFeed = filteredFeed.filter((p) => bookmarks.includes(p.id));
-  const visibleFeed = filteredFeed;
+  const visibleFeed = filteredFeed.filter((p) => !reported.has(p.id));
   const windowedFeed = visibleFeed.slice(0, visibleCount);
 
   // Reset the scroll window whenever the view changes.
@@ -1043,21 +1072,30 @@ export default function RealFeed() {
                         ref={i === windowedFeed.length - 1 ? feedRef : undefined}
                         className={focusedIdx === i ? "ring-2 ring-inset ring-brand-blue/60" : ""}
                       >
-                        <RealPost
-                          pv={pv}
-                          me={meOr}
-                          following={following.has(pv.author?.id ?? "")}
-                          bookmarked={bookmarks.includes(pv.id)}
-                          trending={trendingIds.has(pv.id)}
-                          onHashtagClick={onHashtagClick}
-                          onLike={() => onLike(pv)}
-                          onRepost={() => onRepost(pv)}
-                          onComment={(body) => onComment(pv, body)}
-                          onFollow={() => onFollow(pv.author?.id ?? "")}
-                          onBookmark={() => onBookmark(pv)}
-                          onShare={() => onShare(pv)}
-                        />
-                        {(i + 1) % 10 === 0 && <AdSlot />}
+                        <>
+                          <RealPost
+                            pv={pv}
+                            me={meOr}
+                            following={following.has(pv.author?.id ?? "")}
+                            bookmarked={bookmarks.includes(pv.id)}
+                            trending={trendingIds.has(pv.id)}
+                            onHashtagClick={onHashtagClick}
+                            onLike={() => onLike(pv)}
+                            onRepost={() => onRepost(pv)}
+                            onComment={(body) => onComment(pv, body)}
+                            onFollow={() => onFollow(pv.author?.id ?? "")}
+                            onBookmark={() => onBookmark(pv)}
+                            onShare={() => onShare(pv)}
+                            onReport={() => hidePost(pv.id)}
+                          />
+                          {(i + 1) % 7 === 0 && (
+                            <SponsoredPost
+                              key={`sponsor-${i}`}
+                              sponsor={sponsors[Math.floor(i / 7) % sponsors.length]!}
+                            />
+                          )}
+                        </>
+                        {(i + 1) % 10 === 0 && <AdSlot key={`ad-${i}`} />}
                       </div>
                     );
                   })}

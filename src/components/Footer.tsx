@@ -151,6 +151,12 @@ export default function Footer() {
             <Link href="/privacy" className="hover:text-white transition-colors">
               Privacy
             </Link>
+            <Link href="/tos" className="hover:text-white transition-colors">
+              Terms
+            </Link>
+            <Link href="/dmca" className="hover:text-white transition-colors">
+              DMCA
+            </Link>
             <a
               href="https://github.com/Teklrn-Org/kilocode"
               target="_blank"

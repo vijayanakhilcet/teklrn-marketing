@@ -11,5 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/billing`, lastModified, changeFrequency: "monthly", priority: 0.6 },
     { url: `${BASE}/usage`, lastModified, changeFrequency: "monthly", priority: 0.5 },
     { url: `${BASE}/privacy`, lastModified, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${BASE}/tos`, lastModified, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${BASE}/dmca`, lastModified, changeFrequency: "yearly", priority: 0.3 },
   ];
 }
