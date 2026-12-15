@@ -114,8 +114,14 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
+  const [playing, setPlaying] = useState(false);
 
-  const isYouTube = src.includes("youtube.com/embed") || src.includes("youtu.be");
+  const isYouTube =
+    src.includes("youtube.com/embed") ||
+    src.includes("youtube-nocookie.com/embed") ||
+    src.includes("youtu.be") ||
+    src.includes("youtube.com/watch") ||
+    src.includes("youtube.com/shorts");
   const isVimeo = src.includes("player.vimeo.com");
   const isDaily = src.includes("dailymotion.com/embed") && src.includes("/embed/");
   // News articles embed videos via YouTube, Vimeo, or Dailymotion players —
@@ -137,6 +143,55 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
     return () => io.disconnect();
   }, []);
 
+  // Post-command helpers. YouTube requires enablejsapi=1 on the embed for
+  // these to take effect (see embedSrc below); playback starts muted so
+  // browser autoplay policies allow scroll-triggered play.
+  const postYouTube = (func: string) => {
+    iframeRef.current?.contentWindow?.postMessage(
+      `{"event":"command","func":"${func}","args":""}`,
+      "*",
+    );
+  };
+  const postVimeo = (method: string) => {
+    iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ method }), "*");
+  };
+
+  const playVideo = () => {
+    if (isYouTube) {
+      postYouTube("mute");
+      postYouTube("playVideo");
+      setPlaying(true);
+    } else if (isVimeo) {
+      postVimeo("play");
+      setPlaying(true);
+    } else if (!isDaily) {
+      const v = videoRef.current;
+      if (v) {
+        // Set muted through the ref: React does not reliably apply the
+        // muted attribute, and unmuted play() gets rejected by browsers.
+        v.muted = true;
+        v.preload = "auto";
+        v.play().catch(() => setPlaying(false));
+        setPlaying(true);
+      }
+    }
+  };
+  const pauseVideo = () => {
+    if (isYouTube) {
+      postYouTube("pauseVideo");
+    } else if (isVimeo) {
+      postVimeo("pause");
+    } else if (!isDaily) {
+      videoRef.current?.pause();
+    }
+    setPlaying(false);
+  };
+  const toggleVideo = () => {
+    if (isDaily) return;
+    if (playing) pauseVideo();
+    else playVideo();
+  };
+
   // Register with the focus manager once the player element exists. The
   // manager decides when this player may play (only when it is the one in
   // focus) and pauses it otherwise.
@@ -144,47 +199,12 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
     if (!mounted) return;
     const el = containerRef.current;
     if (!el) return;
+    setPlaying(false);
 
-    const postYouTube = (func: string) => {
-      iframeRef.current?.contentWindow?.postMessage(
-        `{"event":"command","func":"${func}","args":""}`,
-        "*",
-      );
-    };
-    const postVimeo = (method: string) => {
-      iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ method }), "*");
-    };
-
-    const play = () => {
-      if (isYouTube) {
-        postYouTube("playVideo");
-      } else if (isVimeo) {
-        postVimeo("play");
-      } else if (!isDaily) {
-        const v = videoRef.current;
-        if (v) {
-          // Set muted through the ref: React does not reliably apply the
-          // muted attribute, and unmuted play() gets rejected by browsers.
-          v.muted = true;
-          v.preload = "auto";
-          v.play().catch(() => {});
-        }
-      }
-    };
-    const pause = () => {
-      if (isYouTube) {
-        postYouTube("pauseVideo");
-      } else if (isVimeo) {
-        postVimeo("pause");
-      } else if (!isDaily) {
-        videoRef.current?.pause();
-      }
-    };
-
-    const id = registerPlayer(el, play, pause);
+    const id = registerPlayer(el, playVideo, pauseVideo);
     const iframe = iframeRef.current;
     const onLoad = () => {
-      if (activeId === id) play();
+      if (activeId === id) playVideo();
     };
     iframe?.addEventListener("load", onLoad);
 
@@ -192,6 +212,7 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
       iframe?.removeEventListener("load", onLoad);
       unregisterPlayer(id);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, src, isYouTube, isVimeo, isDaily]);
 
   const outletLabel = (
@@ -216,16 +237,36 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
   }
 
   if (isEmbed) {
-    // No player chrome: hide controls/branding and loop. Playback is driven
-    // solely by scroll focus (the manager above), never by the user.
-    const sep = src.includes("?") ? "&" : "?";
+    // No player chrome and no brand identity: hide controls/branding,
+    // related videos, annotations and keyboard shortcuts, loop the
+    // video, and serve YouTube from the nocookie host. Playback is driven
+    // by scroll focus (the manager above) via the JS API (enablejsapi=1,
+    // muted so autoplay is allowed). The transparent overlay above the
+    // iframe intercepts every click, so the platform logo/title/end-screen
+    // links inside the embed can never be clicked through to YouTube,
+    // Vimeo or Dailymotion; clicking instead toggles play/pause locally.
     let embedSrc = src;
     if (isYouTube) {
-      const ytId = src.match(/embed\/([\w-]+)/)?.[1] ?? "";
-      embedSrc = `${src}${sep}controls=0&modestbranding=1&rel=0&playsinline=1&loop=1${ytId ? `&playlist=${ytId}` : ""}`;
+      const ytId =
+        src.match(/embed\/([\w-]+)/)?.[1] ??
+        src.match(/youtu\.be\/([\w-]+)/)?.[1] ??
+        src.match(/[?&]v=([\w-]+)/)?.[1] ??
+        src.match(/shorts\/([\w-]+)/)?.[1] ??
+        "";
+      // Kanonen: always the privacy/nocookie host, built from the bare ID
+      // so no upstream tracking or branding params leak through.
+      const base = ytId
+        ? `https://www.youtube-nocookie.com/embed/${ytId}`
+        : src.replace("www.youtube.com", "www.youtube-nocookie.com").replace("youtube.com", "youtube-nocookie.com");
+      const sep = base.includes("?") ? "&" : "?";
+      embedSrc = ytId
+        ? `${base}${sep}autoplay=0&controls=0&modestbranding=1&rel=0&showinfo=0&iv_load_policy=3&disablekb=1&fs=0&playsinline=1&loop=1&enablejsapi=1&mute=1&cc_load_policy=0&playlist=${ytId}`
+        : `${base}${sep}autoplay=0&controls=0&modestbranding=1&rel=0&showinfo=0&iv_load_policy=3&disablekb=1&fs=0&playsinline=1&loop=1&enablejsapi=1&mute=1`;
     } else if (isVimeo) {
-      embedSrc = `${src}${sep}controls=0&loop=1&title=0&byline=0`;
+      const sep = src.includes("?") ? "&" : "?";
+      embedSrc = `${src}${sep}controls=0&loop=1&title=0&byline=0&portrait=0`;
     } else if (isDaily) {
+      const sep = src.includes("?") ? "&" : "?";
       embedSrc = `${src}${sep}controls=0&loop=1`;
     }
     return (
@@ -236,10 +277,30 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
           src={embedSrc}
           title="Post video"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowFullScreen
           className="h-full w-full"
           style={{ border: "none" }}
         />
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={playing ? "Pause video" : "Play video"}
+          onClick={toggleVideo}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              toggleVideo();
+            }
+          }}
+          className={`absolute inset-0 z-20 flex items-center justify-center ${isDaily ? "cursor-default" : "cursor-pointer"}`}
+        >
+          {!playing && !isDaily && (
+            <span className="pointer-events-none flex h-16 w-16 items-center justify-center rounded-full bg-black/55">
+              <svg className="h-9 w-9 translate-x-0.5 text-white" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </span>
+          )}
+        </div>
       </div>
     );
   }
