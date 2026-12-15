@@ -147,6 +147,32 @@ function strip(html: string) {
   return html.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 }
 
+const PROMO_SENTENCE =
+  /(subscribe|check out our other channels|watch live|download now|never miss a moment|follow (us|[^.]*\bon x\b)|learn more|sign up|turn on (your )?notifications|shop now|get tickets)/i;
+
+// Clean a description for display: remove bare URLs (posts link out via the
+// source, and raw URL lists read as spam — YouTube channel descriptions are
+// full of them), drop promo/boilerplate sentences, and cap length. Returns
+// "" when nothing substantive remains, so the post shows title-only.
+function cleanDesc(text: string): string {
+  let t = text.replace(/https?:\/\/\S+/gi, " ").replace(/\bwww\.\S+/gi, " ");
+  t = t
+    .split(/(?<=[.!?])\s+/)
+    .filter((s) => !PROMO_SENTENCE.test(s))
+    .join(" ");
+  t = t.replace(/\s+/g, " ").trim();
+  if (t.length > 300) {
+    const cut = t.slice(0, 300);
+    const lastStop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf(" "));
+    t = (lastStop > 120 ? cut.slice(0, lastStop + 1) : cut).trim();
+  }
+  return t;
+}
+
+function countUrls(text: string): number {
+  return (text.match(/https?:\/\/\S+/g) ?? []).length;
+}
+
 function extractVideoEmbed(item: RssItem): string | undefined {
   const enc = item.enclosure;
   if (enc?.url && enc.type?.startsWith("video/")) return enc.url;
@@ -305,10 +331,15 @@ async function pullYouTubeFeed(feed: Feed): Promise<Item[]> {
       const itemDate = /^live\b/i.test(title) ? Date.now() : Date.parse(published) || Date.now();
       const thumb = entry.match(/<media:thumbnail url="([^"]+)"/)?.[1] ?? "";
       const descRaw = entry.match(/<media:description>([\s\S]*?)<\/media:description>/)?.[1] ?? "";
+      // YouTube descriptions are boilerplate link lists: clean them, and
+      // skip low-substance items (tiny Shorts captions with no real text) —
+      // better posts take their place via ranking/quotas.
+      const clean = cleanDesc(strip(decodeXmlText(descRaw)));
+      if (clean.length < 40 && title.length < 30) continue;
       const item: Item = {
         title,
         link,
-        desc: strip(decodeXmlText(descRaw)).slice(0, 500),
+        desc: clean,
         thumb: decodeXmlText(thumb),
         topic: feed.topic,
         outlet: feed.outlet,
@@ -360,10 +391,13 @@ async function pullFeed(feed: Feed): Promise<Item[]> {
     
     const items: Item[] = [];
     for (const it of data.items) {
+      // Link dumps (4+ raw URLs in the feed payload) are junk posts — skip
+      // them outright; better items fill the slots via ranking/quotas.
+      if (countUrls(`${it.description ?? ""} ${it.content ?? ""}`) >= 4) continue;
       const item: Item = {
         title: it.title ?? "",
         link: it.link ?? "",
-        desc: strip(it.description ?? ""),
+        desc: cleanDesc(strip(it.description ?? "")),
         thumb: it.thumbnail ?? "",
         topic: feed.topic,
         outlet: feed.outlet,
@@ -463,7 +497,7 @@ async function pullReddit(): Promise<Item[]> {
             const item: Item = {
               title: p.title,
               link: `https://reddit.com${p.permalink}`,
-              desc: strip(p.selftext || ""),
+              desc: cleanDesc(strip(p.selftext || "")),
               // Full-size preview when Reddit provides one (planet/rocket
               // shots); the 140px thumbnail otherwise. upgradeImageUrl /
               // isHighResImage in toPost enforce the >=1024 gate.
@@ -566,7 +600,7 @@ async function pullDevTo(): Promise<Item[]> {
       .map((a) => ({
         title: a.title!,
         link: a.url!,
-        desc: strip(a.description || "").slice(0, 500),
+        desc: cleanDesc(strip(a.description || "")),
         thumb: a.cover_image || a.social_image || "",
         topic: "Tech",
         outlet: "Dev.to",
@@ -920,7 +954,7 @@ async function pullFacebook(): Promise<Item[]> {
         const item: Item = {
           title: it.title ?? "",
           link: it.link ?? "",
-          desc: strip(it.description ?? ""),
+          desc: cleanDesc(strip(it.description ?? "")),
           thumb: it.thumbnail ?? "",
           topic: page.topic,
           outlet: `Facebook/${page.name}`,
@@ -1028,26 +1062,37 @@ export async function fetchLive(): Promise<PostView[]> {
   // Guarantee minimum Space/Sports representation in the top 56 by swapping
   // in the best remaining items of those topics (total size unchanged, so
   // server enrichment cost and client payload are unaffected).
-  const ensureTopicQuota = (topic: string, quota: number, preferVideo = false) => {
-    // Candidates in score order (items is sorted), optionally video-first:
-    // launch/highlight videos should win quota slots over text items.
-    const candidates = preferVideo
-      ? [...items].sort((a, b) => Number(!!b.videoEmbed) - Number(!!a.videoEmbed))
-      : items;
-    for (const cand of candidates) {
-      if (topItems.filter((i) => i.topic === topic).length >= quota) break;
-      if (cand.topic !== topic || topItems.includes(cand)) continue;
+  const ensureTopicQuota = (topic: string, quota: number, videoQuota = 0) => {
+    const countTotal = () => topItems.filter((i) => i.topic === topic).length;
+    const countVideo = () => topItems.filter((i) => i.topic === topic && i.videoEmbed).length;
+    const swapIn = (cand: Item): boolean => {
+      if (topItems.includes(cand)) return false;
       for (let idx = topItems.length - 1; idx >= 0; idx--) {
         const t = topItems[idx];
         if (t && t.topic !== "Space" && t.topic !== "Sports") {
           topItems.splice(idx, 1, cand);
-          break;
+          return true;
         }
       }
+      return false;
+    };
+    // Phase 1: guarantee video items for the topic (launch streams,
+    // highlights) — they must not be crowded out by fresher text items.
+    if (videoQuota > 0) {
+      const videoCands = items.filter((i) => i.topic === topic && i.videoEmbed);
+      for (const cand of videoCands) {
+        if (countVideo() >= videoQuota) break;
+        swapIn(cand);
+      }
+    }
+    // Phase 2: guarantee the topic's total representation.
+    for (const cand of items) {
+      if (countTotal() >= quota) break;
+      if (cand.topic === topic) swapIn(cand);
     }
   };
-  ensureTopicQuota("Space", 12, true);
-  ensureTopicQuota("Sports", 10);
+  ensureTopicQuota("Space", 12, 8);
+  ensureTopicQuota("Sports", 20, 12);
   // Cap Sports: channel feeds upload daily, so boosts alone would flood the
   // top 56. Swap excess (oldest-ranked) Sports items for the best remaining
   // non-Sports items, then re-guarantee the Space minimum.
@@ -1055,17 +1100,25 @@ export async function fetchLive(): Promise<PostView[]> {
   while (topItems.filter((i) => i.topic === "Sports").length > MAX_SPORTS_TOP) {
     const cand = items.find((i) => i.topic !== "Sports" && !topItems.includes(i));
     if (!cand) break;
-    let replaced = false;
-    for (let idx = topItems.length - 1; idx >= 0; idx--) {
-      if (topItems[idx]?.topic === "Sports") {
-        topItems.splice(idx, 1, cand);
-        replaced = true;
-        break;
+    // Evict the lowest-scoring Sports item, text before video — never the
+    // quota-swapped videos sitting at the end of the array.
+    let victimIdx = -1;
+    let victimVideo = Infinity;
+    let victimScore = Infinity;
+    topItems.forEach((it, idx) => {
+      if (it.topic !== "Sports") return;
+      const v = it.videoEmbed ? 1 : 0;
+      const s = scoreOf(it);
+      if (v < victimVideo || (v === victimVideo && s < victimScore)) {
+        victimVideo = v;
+        victimScore = s;
+        victimIdx = idx;
       }
-    }
-    if (!replaced) break;
+    });
+    if (victimIdx < 0) break;
+    topItems.splice(victimIdx, 1, cand);
   }
-  ensureTopicQuota("Space", 12, true);
+  ensureTopicQuota("Space", 12, 8);
   // Per-outlet floor for SpaceX (sparse upload cadence): its launch videos
   // must appear even when fresher NASA/Space.com items outrank them.
   const ensureOutletQuota = (outlet: string, quota: number) => {
