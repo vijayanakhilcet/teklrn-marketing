@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
-import { fetchLive } from "@/app/social/live";
+import { computeLive, getCachedLive, LIVE_TTL_MS } from "@/lib/live-cache";
 import type { PostView } from "@/lib/social-store";
 
-// Aggregated /social feed, computed once per TTL on the server instead of
-// in every visitor's browser:
-//   - module cache (3 min) with single-flight recompute, so concurrent
+// Aggregated /social feed, refreshed on a 10-minute server cycle instead of
+// in every visitor's browser (see @/lib/live-cache):
+//   - module cache (10 min) with single-flight recompute, so concurrent
 //     visitors share one aggregation;
 //   - stale cache is served instantly while a recompute runs;
-//   - Cache-Control lets the edge serve it (s-maxage + SWR), so the page
-//     paints from cache on most loads.
+//   - Cache-Control lets the edge serve it (s-maxage=600 + SWR), so the page
+//     paints from cache on most loads;
+//   - /api/social/warm forces a recompute every 10 minutes, so visitors
+//     essentially never trigger (or wait on) a cold aggregation.
 //
 // The client still paints its localStorage cache first and swaps this in.
 
@@ -16,31 +18,12 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const TTL_MS = 3 * 60 * 1000;
-
-let cache: { posts: PostView[]; ts: number } | null = null;
-let inflight: Promise<PostView[]> | null = null;
-
-function compute(): Promise<PostView[]> {
-  if (!inflight) {
-    inflight = fetchLive()
-      .then((posts) => {
-        cache = { posts, ts: Date.now() };
-        return posts;
-      })
-      .finally(() => {
-        inflight = null;
-      });
-  }
-  return inflight;
-}
-
 function respond(posts: PostView[], cacheState: string) {
   return NextResponse.json(
     { posts, cached: cacheState, generatedAt: new Date().toISOString() },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=180, stale-while-revalidate=3600",
+        "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600",
       },
     },
   );
@@ -48,16 +31,17 @@ function respond(posts: PostView[], cacheState: string) {
 
 export async function GET(req: Request) {
   const fresh = new URL(req.url).searchParams.get("fresh") === "1";
-  if (!fresh && cache && Date.now() - cache.ts < TTL_MS) {
-    return respond(cache.posts, "fresh");
+  const cached = getCachedLive();
+  if (!fresh && cached && Date.now() - cached.ts < LIVE_TTL_MS) {
+    return respond(cached.posts, "fresh");
   }
-  if (!fresh && cache) {
+  if (!fresh && cached) {
     // Serve stale instantly; refresh in the background (single-flight).
-    void compute().catch(() => {});
-    return respond(cache.posts, "stale");
+    void computeLive().catch(() => {});
+    return respond(cached.posts, "stale");
   }
   try {
-    const posts = await compute();
+    const posts = await computeLive();
     return respond(posts, fresh ? "recomputed" : "computed");
   } catch (err) {
     console.error("Live aggregation failed:", err);
