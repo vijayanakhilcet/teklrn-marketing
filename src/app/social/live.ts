@@ -1359,26 +1359,8 @@ export async function fetchLive(): Promise<PostView[]> {
     return true;
   });
   deduped.sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
-  if (deduped.length <= 90) return deduped;
-  // Newest-first slice to 90, but never drop a Space/Sports video or a
-  // tech-personality interview (both are evergreen — they can be weeks old)
-  // — swap it in for the oldest non-video post instead.
-  const selected = deduped.slice(0, 90);
-  const isSpaceSportsVideo = (p: PostView) =>
-    !!p.video &&
-    (p.topic === "Space" ||
-      p.topic === "Sports" ||
-      (p._meta?.outlet != null && INTERVIEW_OUTLETS.has(p._meta.outlet)));
-  for (const cand of deduped.slice(90)) {
-    if (!isSpaceSportsVideo(cand)) continue;
-    for (let idx = selected.length - 1; idx >= 0; idx--) {
-      const t = selected[idx];
-      if (t && !isSpaceSportsVideo(t)) {
-        selected.splice(idx, 1, cand);
-        break;
-      }
-    }
-  }
-  selected.sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
-  return selected;
+  // No cap: return everything so the feed never runs out. Each cycle
+  // re-aggregates ~60+ sources and the client slides a fixed-size window
+  // over the growing list, so memory stays bounded while scrolling never ends.
+  return deduped;
 }

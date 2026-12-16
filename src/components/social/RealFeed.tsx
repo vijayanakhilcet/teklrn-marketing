@@ -149,7 +149,6 @@ export default function RealFeed() {
   const [engagement, setEngagement] = useState<EngagementState>(defaultEngagement);
   const [xpToast, setXpToast] = useState<{ id: number; text: string } | null>(null);
   const [seenAuthors, setSeenAuthors] = useState<string[]>([]);
-  const [exhausted, setExhausted] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [scrollPct, setScrollPct] = useState(0);
@@ -634,7 +633,6 @@ export default function RealFeed() {
   // Reset the scroll window whenever the view changes.
   useEffect(() => {
     setScrollOffset(0);
-    setExhausted(false);
     fetchingMoreRef.current = false;
     setFocusedIdx(-1);
   }, [activeKey, hashtagFilter, tabMode, authorFilter]);
@@ -712,9 +710,12 @@ export default function RealFeed() {
           if (!en.isIntersecting) return;
           const target = en.target as HTMLElement;
           if (target === bottom) {
-            // Near the end of the current feed: fetch more.
+            // Never stop: whenever the bottom sentinel comes into view and
+            // we've reached the end of what we have, fetch another batch and
+            // append it. There is no "caught up" state — scrolling always
+            // yields more content.
             if (scrollOffset + WINDOW_SIZE >= visibleFeed.length) {
-              if (exhausted || fetchingMoreRef.current) return;
+              if (fetchingMoreRef.current) return;
               fetchingMoreRef.current = true;
               setLoadingMore(true);
               void (async () => {
@@ -725,12 +726,11 @@ export default function RealFeed() {
                   setFeed((prev) => {
                     const ids = new Set(prev.map((p) => p.id));
                     const add = filtered.filter((p) => !ids.has(p.id));
-                    return add.length ? [...prev, ...add].slice(0, 160) : prev;
+                    return add.length ? [...prev, ...add] : prev;
                   });
                 } catch {
-                  /* keep existing */
+                  /* keep existing, will retry on next scroll */
                 }
-                setExhausted(true);
                 fetchingMoreRef.current = false;
                 setLoadingMore(false);
               })();
@@ -747,7 +747,7 @@ export default function RealFeed() {
     observer.observe(bottom);
     observer.observe(top);
     return () => observer.disconnect();
-  }, [visibleFeed.length, scrollOffset, exhausted]);
+  }, [visibleFeed.length, scrollOffset]);
 
   // Reading progress bar.
   useEffect(() => {
@@ -1192,35 +1192,6 @@ export default function RealFeed() {
                 {loadingMore && (
                   <div className="py-6 flex justify-center">
                     <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/15 border-t-brand-blue" />
-                  </div>
-                )}
-                {exhausted && scrollOffset + WINDOW_SIZE >= visibleFeed.length && visibleFeed.length > 0 && (
-                  <div className="px-4 py-10 text-center border-t border-white/10 rounded-b-2xl">
-                    <div className="text-3xl mb-2">
-                      <span className="flame-pulse">🔥</span>
-                    </div>
-                    <p className="text-white font-bold">You are all caught up</p>
-                    <p className="text-gray-500 text-sm mt-1">
-                      {engagement.streak}-day streak · Lv {levelInfo.level} {levelInfo.title} ·{" "}
-                      {engagement.counts.reads + engagement.counts.watches} posts explored
-                    </p>
-                    <div className="mt-4 flex justify-center gap-2">
-                      <button
-                        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                        className="rounded-full bg-brand-blue text-white text-sm font-semibold px-4 py-1.5 hover:bg-brand-blueDark transition-colors"
-                      >
-                        Back to top
-                      </button>
-                      <button
-                        onClick={() => {
-                          setFeed((prev) => [...prev].sort(() => Math.random() - 0.5));
-                          window.scrollTo({ top: 0, behavior: "smooth" });
-                        }}
-                        className="rounded-full text-sm font-semibold px-4 py-1.5 border border-white/15 text-gray-200 hover:border-white/35 transition-colors"
-                      >
-                        Shuffle feed
-                      </button>
-                    </div>
                   </div>
                 )}
               </div>
