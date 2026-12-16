@@ -60,7 +60,13 @@ export default function Carousel({ images, className }: CarouselProps) {
   if (images.length === 1) {
     return (
       <div ref={containerRef} className={`relative w-full aspect-video bg-black overflow-hidden rounded-2xl border border-white/10 ${className ?? ""}`}>
-        <img src={images[0]} alt="Post media" className="w-full h-full object-cover" loading="lazy" />
+        <img
+          src={images[0]}
+          alt="Post media"
+          className="w-full h-full object-cover"
+          loading="lazy"
+          decoding="async"
+        />
       </div>
     );
   }
@@ -74,6 +80,7 @@ export default function Carousel({ images, className }: CarouselProps) {
           alt="Post media"
           className="w-full h-full object-cover transition-opacity duration-300"
           loading="lazy"
+          decoding="async"
         />
       </div>
 

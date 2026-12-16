@@ -20,14 +20,16 @@ export default function Avatar({
 
   if (logo && !logoError) {
     return (
-      <img
-        src={logo}
-        alt={persona.name}
-        className="rounded-full shrink-0"
-        style={{ width: size, height: size }}
-        aria-hidden="true"
-        onError={() => setLogoError(true)}
-      />
+        <img
+          src={logo}
+          alt={persona.name}
+          className="rounded-full shrink-0"
+          style={{ width: size, height: size }}
+          aria-hidden="true"
+          onError={() => setLogoError(true)}
+          loading="lazy"
+          decoding="async"
+        />
     );
   }
 

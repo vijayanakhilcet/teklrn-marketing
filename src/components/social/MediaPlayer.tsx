@@ -279,6 +279,7 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           className="h-full w-full"
           style={{ border: "none" }}
+          loading="lazy"
         />
         <div
           role="button"

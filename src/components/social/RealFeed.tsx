@@ -9,7 +9,8 @@ import RealPost from "@/components/social/RealPost";
 import SponsoredPost from "@/components/social/SponsoredPost";
 import { VideoProvider } from "@/components/social/VideoContext";
 import { fetchLive } from "@/app/social/live";
-import { sponsors } from "@/app/social/data";
+import { createPost } from "@/lib/social-store";
+import { topics, sponsors } from "@/app/social/data";
 import { type PostView, type Profile } from "@/lib/social-store";
 import {
   award,
@@ -24,7 +25,6 @@ import {
   type EngagementAction,
   type EngagementState,
 } from "@/components/social/engagement";
-import { topics } from "@/app/social/data";
 
 type AuthUser = { id: string; email?: string; user_metadata?: { name?: string } };
 
@@ -135,7 +135,6 @@ export default function RealFeed() {
   const [loaded, setLoaded] = useState(false);
   const [pendingPosts, setPendingPosts] = useState<PostView[]>([]);
   const [following, setFollowing] = useState<Set<string>>(new Set());
-  const [text, setText] = useState("");
   const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState<"in" | "up">("in");
   const [showInterests, setShowInterests] = useState(false);
@@ -144,17 +143,25 @@ export default function RealFeed() {
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [reported, setReported] = useState<Set<string>>(loadReported());
   const reportedRef = useRef<Set<string>>(loadReported());
+  const [composeText, setComposeText] = useState("");
+  const [composeTopic, setComposeTopic] = useState<string>(topics[0] ?? "Tech");
+  const [composing, setComposing] = useState(false);
   const [engagement, setEngagement] = useState<EngagementState>(defaultEngagement);
   const [xpToast, setXpToast] = useState<{ id: number; text: string } | null>(null);
   const [seenAuthors, setSeenAuthors] = useState<string[]>([]);
-  const [visibleCount, setVisibleCount] = useState(15);
   const [exhausted, setExhausted] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [scrollPct, setScrollPct] = useState(0);
+  const [scrollOffset, setScrollOffset] = useState(0);
+
+  // Constant DOM footprint: only `WINDOW_SIZE` posts are mounted at once.
+  // Scrolling slides the window instead of appending forever.
+  const WINDOW_SIZE = 24;
 
   const feedRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
+  const topSentinelRef = useRef<HTMLDivElement>(null);
 
   // Latest-state mirrors for the background poll. The poll runs on a fixed
   // cadence and must never restart or repaint the feed just because state
@@ -208,6 +215,53 @@ export default function RealFeed() {
       return next;
     });
     showToast("Post hidden · reported for review");
+  }
+
+  async function createPostHandler(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user || !me) return;
+    const body = composeText.trim();
+    if (!body) return;
+    setComposing(true);
+    try {
+      const { id } = await createPost({
+        author: user.id,
+        authorName: me.name,
+        authorUsername: me.username ?? undefined,
+        authorFromColor: me.from_color ?? undefined,
+        authorToColor: me.to_color ?? undefined,
+        authorLogo: me.logo ?? undefined,
+        authorVerified: me.verified ?? false,
+        body,
+        topic: composeTopic,
+        img: "",
+        outlet: "Social",
+        sourceLink: "",
+      });
+      const now = Date.now();
+      const optimistic: PostView = {
+        id,
+        author: me,
+        topic: composeTopic,
+        img: "",
+        media: [],
+        body,
+        created: new Date(now).toISOString(),
+        likeCount: 0,
+        repostCount: 0,
+        commentCount: 0,
+        liked: false,
+        reposted: false,
+      };
+      setFeed((prev) => [optimistic, ...prev]);
+      setComposeText("");
+      showToast("Posted · +30 XP");
+      gainRef.current("post");
+    } catch {
+      showToast("Post failed — try again");
+    } finally {
+      setComposing(false);
+    }
   }
 
   function applyAward(action: Exclude<EngagementAction, "visit">) {
@@ -430,26 +484,6 @@ export default function RealFeed() {
     });
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const body = text.trim();
-    if (!body || !user) return;
-    setText("");
-    try {
-      const baseUrl = typeof window === "undefined" ? "http://localhost:3000" : window.location.origin;
-      await fetch(`${baseUrl}/api/social/create-post`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ author: user.id, body, topic: "World", img: "" }),
-      });
-      await load(true);
-      gain("post", "Posted");
-    } catch {
-      setText(body);
-    }
-  }
-
   function patch(id: string, fn: (p: PostView) => PostView) {
     setFeed((prev) => prev.map((p) => (p.id === id ? fn(p) : p)));
     setPendingPosts((prev) => prev.map((p) => (p.id === id ? fn(p) : p)));
@@ -595,11 +629,11 @@ export default function RealFeed() {
   if (tabMode === "videos") filteredFeed = filteredFeed.filter((p) => !!p.video);
   if (tabMode === "saved") filteredFeed = filteredFeed.filter((p) => bookmarks.includes(p.id));
   const visibleFeed = filteredFeed.filter((p) => !reported.has(p.id));
-  const windowedFeed = visibleFeed.slice(0, visibleCount);
+  const windowedFeed = visibleFeed.slice(scrollOffset, scrollOffset + WINDOW_SIZE);
 
   // Reset the scroll window whenever the view changes.
   useEffect(() => {
-    setVisibleCount(15);
+    setScrollOffset(0);
     setExhausted(false);
     fetchingMoreRef.current = false;
     setFocusedIdx(-1);
@@ -609,6 +643,11 @@ export default function RealFeed() {
     windowedRef.current = windowedFeed;
     handlersRef.current = { onLike, onBookmark };
   });
+
+  // Keep the keyboard focus index inside the current virtual window.
+  useEffect(() => {
+    if (focusedIdx >= windowedFeed.length) setFocusedIdx(windowedFeed.length - 1);
+  }, [scrollOffset, windowedFeed.length, focusedIdx]);
 
   // Seen-post observer: awards read/watch XP the first time a post is
   // mostly on screen this session.
@@ -647,41 +686,68 @@ export default function RealFeed() {
     });
   }, [windowedFeed]);
 
-  // Infinite scroll: grow the window, and at the end fetch one fresh batch.
+  // Virtualized scroll: a constant DOM window slides over the feed. Bottom
+  // sentinel advances the window (or fetches more at the end); top sentinel
+  // scrolls the window back up. This keeps the mounted node count flat no
+  // matter how long the session runs — videos and images unmount when they
+  // leave the window, so memory and CPU stay bounded.
   useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el) return;
+    const bottom = sentinelRef.current;
+    const top = topSentinelRef.current;
+    if (!bottom || !top) return;
+
+    let ticking = false;
+    function advance(delta: number) {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        setScrollOffset((prev) => Math.max(0, Math.min(prev + delta, visibleFeed.length - WINDOW_SIZE)));
+        ticking = false;
+      });
+    }
+
     const observer = new IntersectionObserver(
-      async (entries) => {
-        if (!entries[0].isIntersecting) return;
-        if (visibleCount < visibleFeed.length) {
-          setVisibleCount((c) => c + 15);
-          return;
-        }
-        if (exhausted || fetchingMoreRef.current) return;
-        fetchingMoreRef.current = true;
-        setLoadingMore(true);
-        try {
-          const fresh = await fetchPostsFast(true);
-          const filtered = filterByInterests(fresh, interestsRef.current);
-          saveCached(activeKeyStateRef.current, filtered);
-          setFeed((prev) => {
-            const ids = new Set(prev.map((p) => p.id));
-            const add = filtered.filter((p) => !ids.has(p.id));
-            return add.length ? [...prev, ...add].slice(0, 160) : prev;
-          });
-        } catch {
-          /* keep existing */
-        }
-        setExhausted(true);
-        fetchingMoreRef.current = false;
-        setLoadingMore(false);
+      (entries) => {
+        entries.forEach((en) => {
+          if (!en.isIntersecting) return;
+          const target = en.target as HTMLElement;
+          if (target === bottom) {
+            // Near the end of the current feed: fetch more.
+            if (scrollOffset + WINDOW_SIZE >= visibleFeed.length) {
+              if (exhausted || fetchingMoreRef.current) return;
+              fetchingMoreRef.current = true;
+              setLoadingMore(true);
+              void (async () => {
+                try {
+                  const fresh = await fetchPostsFast(true);
+                  const filtered = filterByInterests(fresh, interestsRef.current);
+                  saveCached(activeKeyStateRef.current, filtered);
+                  setFeed((prev) => {
+                    const ids = new Set(prev.map((p) => p.id));
+                    const add = filtered.filter((p) => !ids.has(p.id));
+                    return add.length ? [...prev, ...add].slice(0, 160) : prev;
+                  });
+                } catch {
+                  /* keep existing */
+                }
+                setExhausted(true);
+                fetchingMoreRef.current = false;
+                setLoadingMore(false);
+              })();
+            } else {
+              advance(WINDOW_SIZE / 2);
+            }
+          } else if (target === top) {
+            advance(-(WINDOW_SIZE / 2));
+          }
+        });
       },
-      { rootMargin: "700px" }
+      { rootMargin: "600px 0px" },
     );
-    observer.observe(el);
+    observer.observe(bottom);
+    observer.observe(top);
     return () => observer.disconnect();
-  }, [visibleCount, visibleFeed.length, exhausted]);
+  }, [visibleFeed.length, scrollOffset, exhausted]);
 
   // Reading progress bar.
   useEffect(() => {
@@ -992,18 +1058,39 @@ export default function RealFeed() {
 
           {/* Composer */}
           {user ? (
-            <form onSubmit={submit} className="flex gap-3 px-4 py-3 border-b border-white/10">
+            <form onSubmit={createPostHandler} className="flex gap-3 px-4 py-3 border-b border-white/10">
               <Avatar persona={{ name: meOr.name, handle: meOr.username ?? "me", from: meOr.from_color, to: meOr.to_color }} />
               <div className="flex-1">
-                <input
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder="What's happening?"
-                  className="w-full bg-transparent text-gray-100 placeholder-gray-500 py-2 text-[15px] focus:outline-none"
-                />
-                <div className="flex justify-end">
-                  <button type="submit" disabled={!text.trim()} className="rounded-full bg-brand-blue text-white text-sm font-semibold px-5 py-1.5 hover:bg-brand-blueDark transition-colors disabled:opacity-40">
-                    Post
+                <div className="flex items-center gap-2 mb-1">
+                  <input
+                    value={composeText}
+                    onChange={(e) => setComposeText(e.target.value)}
+                    placeholder="What's happening?"
+                    className="w-full bg-transparent text-gray-100 placeholder-gray-500 py-2 text-[15px] focus:outline-none"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={composeTopic}
+                    onChange={(e) => setComposeTopic(e.target.value)}
+                    className="bg-white/5 border border-white/10 rounded px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-brand-blue"
+                  >
+                    {topics.map((t) => (
+                      <option key={t} value={t}>
+                        #{t}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={!composeText.trim() || composing}
+                    className={`rounded-full text-white text-sm font-semibold px-5 py-1.5 transition-colors disabled:opacity-40 ${
+                      composing
+                        ? "bg-gray-600 cursor-not-allowed"
+                        : "bg-brand-blue hover:bg-brand-blueDark"
+                    }`}
+                  >
+                    {composing ? "Posting…" : "Post"}
                   </button>
                 </div>
               </div>
@@ -1062,6 +1149,7 @@ export default function RealFeed() {
               )
             ) : (
               <div ref={feedRef} className="mt-1">
+                <div ref={topSentinelRef} className="h-4" />
                 <VideoProvider>
                   {windowedFeed.map((pv, i) => {
                     return (
@@ -1106,7 +1194,7 @@ export default function RealFeed() {
                     <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/15 border-t-brand-blue" />
                   </div>
                 )}
-                {exhausted && visibleCount >= visibleFeed.length && visibleFeed.length > 0 && (
+                {exhausted && scrollOffset + WINDOW_SIZE >= visibleFeed.length && visibleFeed.length > 0 && (
                   <div className="px-4 py-10 text-center border-t border-white/10 rounded-b-2xl">
                     <div className="text-3xl mb-2">
                       <span className="flame-pulse">🔥</span>
