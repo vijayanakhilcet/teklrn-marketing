@@ -6,6 +6,7 @@ import AdSlot from "@/components/social/AdSlot";
 import Avatar from "@/components/social/Avatar";
 import AuthModal from "@/components/social/AuthModal";
 import RealPost from "@/components/social/RealPost";
+import SkeletonPost from "@/components/social/SkeletonPost";
 import SponsoredPost from "@/components/social/SponsoredPost";
 import { VideoProvider } from "@/components/social/VideoContext";
 import { fetchLive } from "@/app/social/live";
@@ -84,19 +85,35 @@ function saveCached(key: string, posts: PostView[]) {
 // Primary feed source: the server-aggregated, edge-cached
 // /api/social/live payload (one fast GET). Falls back to the full
 // in-browser aggregation only if that endpoint is unavailable/empty.
-async function fetchPostsFast(fresh = false): Promise<PostView[]> {
+// Returns a page of posts with a cursor for the next batch.
+async function fetchPostsFast(fresh = false, limit = 15, cursor?: string): Promise<{
+  posts: PostView[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}> {
   try {
-    const res = await fetch(fresh ? "/api/social/live?fresh=1" : "/api/social/live", {
+    const url = new URL("/api/social/live", window.location.origin);
+    url.searchParams.set("limit", String(limit));
+    if (cursor) url.searchParams.set("cursor", cursor);
+    if (fresh) url.searchParams.set("fresh", "1");
+    const res = await fetch(url.toString(), {
       signal: AbortSignal.timeout(45000),
     });
     if (res.ok) {
       const json = await res.json();
-      if (Array.isArray(json.posts) && json.posts.length > 0) return json.posts as PostView[];
+      if (Array.isArray(json.posts)) {
+        return {
+          posts: json.posts as PostView[],
+          nextCursor: json.nextCursor ?? null,
+          hasMore: json.hasMore ?? false,
+        };
+      }
     }
   } catch {
     /* fall through to client aggregation */
   }
-  return fetchLive();
+  const all = await fetchLive();
+  return { posts: all, nextCursor: null, hasMore: false };
 }
 
 function filterByInterests(posts: PostView[], ints: string[]): PostView[] {
@@ -150,6 +167,8 @@ export default function RealFeed() {
   const [xpToast, setXpToast] = useState<{ id: number; text: string } | null>(null);
   const [seenAuthors, setSeenAuthors] = useState<string[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [pageCursor, setPageCursor] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [scrollPct, setScrollPct] = useState(0);
   const [scrollOffset, setScrollOffset] = useState(0);
@@ -157,6 +176,7 @@ export default function RealFeed() {
   // Constant DOM footprint: only `WINDOW_SIZE` posts are mounted at once.
   // Scrolling slides the window instead of appending forever.
   const WINDOW_SIZE = 24;
+  const BATCH_SIZE = 15;
 
   const feedRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -332,8 +352,8 @@ export default function RealFeed() {
   const pollFresh = useCallback(async () => {
     try {
       const fresh = await fetchPostsFast();
-      if (!fresh.length) return;
-      const filtered = filterByInterests(fresh, interestsRef.current);
+      if (!fresh.posts.length) return;
+      const filtered = filterByInterests(fresh.posts, interestsRef.current);
       saveCached(activeKeyStateRef.current, filtered);
       const current = feedStateRef.current;
       if (current.length === 0) return; // initial load owns the first paint
@@ -410,12 +430,14 @@ export default function RealFeed() {
 
   const load = useCallback(async (forceFresh = false) => {
     try {
-      const fresh = await fetchPostsFast(forceFresh);
-      const filtered = filterByInterests(fresh, interests);
+      const page = await fetchPostsFast(forceFresh, BATCH_SIZE);
+      const filtered = filterByInterests(page.posts, interests);
       saveCached(activeKey, filtered);
       if (filtered.length > 0) {
         setFeed(filtered);
         setPendingPosts([]);
+        setPageCursor(page.nextCursor);
+        setHasMore(page.hasMore);
       }
     } catch {
       /* ignore */
@@ -447,7 +469,7 @@ export default function RealFeed() {
     // the previous interests), and cache the result under the new key.
     void (async () => {
       try {
-        const fresh = await fetchPostsFast();
+        const { posts: fresh } = await fetchPostsFast();
         const filtered = filterByInterests(fresh, next);
         saveCached(key, filtered);
         if (filtered.length > 0) {
@@ -630,12 +652,55 @@ export default function RealFeed() {
   const visibleFeed = filteredFeed.filter((p) => !reported.has(p.id));
   const windowedFeed = visibleFeed.slice(scrollOffset, scrollOffset + WINDOW_SIZE);
 
+  // Cursor-based batch fetch: appends the next page of server-aggregated
+  // posts, deduped against what we already have. Updates the cursor so the
+  // following call returns the page after this one.
+  const fetchMore = useCallback(async (): Promise<void> => {
+    if (fetchingMoreRef.current || !hasMore || !pageCursor) return;
+    fetchingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const page = await fetchPostsFast(false, BATCH_SIZE, pageCursor);
+      const filtered = filterByInterests(page.posts, interestsRef.current);
+      saveCached(activeKeyStateRef.current, filtered);
+      setFeed((prev) => {
+        const ids = new Set(prev.map((p) => p.id));
+        const add = filtered.filter((p) => !ids.has(p.id));
+        return add.length ? [...prev, ...add] : prev;
+      });
+      setPageCursor(page.nextCursor);
+      setHasMore(page.hasMore);
+    } catch {
+      /* keep existing, will retry on next scroll */
+    } finally {
+      fetchingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [hasMore, pageCursor]);
+
+  // Keep fetching batches until the visible (filtered) feed has enough
+  // posts buffered ahead of the window, or there is no more content.
+  const refillVisible = useCallback(async (): Promise<void> => {
+    while (
+      hasMore &&
+      !fetchingMoreRef.current &&
+      visibleFeed.length < scrollOffset + WINDOW_SIZE + WINDOW_SIZE / 2
+    ) {
+      await fetchMore();
+    }
+  }, [hasMore, visibleFeed.length, scrollOffset, fetchMore]);
+
   // Reset the scroll window whenever the view changes.
   useEffect(() => {
     setScrollOffset(0);
     fetchingMoreRef.current = false;
     setFocusedIdx(-1);
-  }, [activeKey, hashtagFilter, tabMode, authorFilter]);
+    // If the new filter leaves fewer visible posts than the window, refill
+    // from the server so the feed doesn't look empty.
+    if (visibleFeed.length < WINDOW_SIZE && hasMore && !loadingMore && pageCursor) {
+      void refillVisible();
+    }
+  }, [activeKey, hashtagFilter, tabMode, authorFilter, visibleFeed.length, hasMore, loadingMore, pageCursor, refillVisible]);
 
   useEffect(() => {
     windowedRef.current = windowedFeed;
@@ -699,7 +764,9 @@ export default function RealFeed() {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
-        setScrollOffset((prev) => Math.max(0, Math.min(prev + delta, visibleFeed.length - WINDOW_SIZE)));
+        setScrollOffset((prev) =>
+          Math.max(0, Math.min(prev + delta, Math.max(0, visibleFeed.length - WINDOW_SIZE)))
+        );
         ticking = false;
       });
     }
@@ -710,44 +777,25 @@ export default function RealFeed() {
           if (!en.isIntersecting) return;
           const target = en.target as HTMLElement;
           if (target === bottom) {
-            // Never stop: whenever the bottom sentinel comes into view and
-            // we've reached the end of what we have, fetch another batch and
-            // append it. There is no "caught up" state — scrolling always
-            // yields more content.
-            if (scrollOffset + WINDOW_SIZE >= visibleFeed.length) {
-              if (fetchingMoreRef.current) return;
-              fetchingMoreRef.current = true;
-              setLoadingMore(true);
-              void (async () => {
-                try {
-                  const fresh = await fetchPostsFast(true);
-                  const filtered = filterByInterests(fresh, interestsRef.current);
-                  saveCached(activeKeyStateRef.current, filtered);
-                  setFeed((prev) => {
-                    const ids = new Set(prev.map((p) => p.id));
-                    const add = filtered.filter((p) => !ids.has(p.id));
-                    return add.length ? [...prev, ...add] : prev;
-                  });
-                } catch {
-                  /* keep existing, will retry on next scroll */
-                }
-                fetchingMoreRef.current = false;
-                setLoadingMore(false);
-              })();
-            } else {
+            // Slide the window down if there is buffered content; otherwise
+            // fetch the next batch. There is no "caught up" state —
+            // scrolling always yields more content.
+            if (scrollOffset + WINDOW_SIZE < visibleFeed.length) {
               advance(WINDOW_SIZE / 2);
+            } else {
+              void refillVisible();
             }
           } else if (target === top) {
             advance(-(WINDOW_SIZE / 2));
           }
         });
       },
-      { rootMargin: "600px 0px" },
+      { rootMargin: "400px 0px" },
     );
     observer.observe(bottom);
     observer.observe(top);
     return () => observer.disconnect();
-  }, [visibleFeed.length, scrollOffset]);
+  }, [visibleFeed.length, scrollOffset, refillVisible]);
 
   // Reading progress bar.
   useEffect(() => {
@@ -1187,13 +1235,16 @@ export default function RealFeed() {
                       </div>
                     );
                   })}
+                  {/* Skeleton placeholders while the next batch loads. These
+                      keep the scroll position stable and give a lightweight
+                      cue that more content is arriving. */}
+                  {loadingMore && Array.from({ length: 3 }, (_, i) => (
+                    <div key={`skeleton-${i}`} className="mb-2">
+                      <SkeletonPost />
+                    </div>
+                  ))}
                 </VideoProvider>
                 <div ref={sentinelRef} className="h-4" />
-                {loadingMore && (
-                  <div className="py-6 flex justify-center">
-                    <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/15 border-t-brand-blue" />
-                  </div>
-                )}
               </div>
             )}
           </div>
