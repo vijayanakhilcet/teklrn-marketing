@@ -103,7 +103,7 @@ async function fetchPostsFast(opts: {
   posts: PostView[];
   nextCursor: string | null;
   hasMore: boolean;
-  degraded: boolean;
+  liveOk: boolean;
 }> {
   const { fresh = false, limit = PAGE_SIZE, cursor, exclude } = opts;
   try {
@@ -122,7 +122,7 @@ async function fetchPostsFast(opts: {
           posts: json.posts as PostView[],
           nextCursor: json.nextCursor ?? null,
           hasMore: json.hasMore ?? false,
-          degraded: false,
+          liveOk: true,
         };
       }
     }
@@ -148,10 +148,9 @@ async function fetchPostsFast(opts: {
     posts: page,
     nextCursor: page.length > 0 ? makeCursor(page[page.length - 1]) : null,
     hasMore: start + page.length < pool.length,
-    // The optimized endpoint was unreachable and the client-side
-    // aggregation had nothing to show. That is a real failure, not an
-    // exhausted feed, so the UI can surface the retry banner.
-    degraded: all.length === 0,
+    // The optimized endpoint could not be reached, so the caller must not
+    // mistake an empty/unchanged fallback page for a normal exhaustion.
+    liveOk: false,
   };
 }
 
@@ -478,11 +477,11 @@ export default function RealFeed() {
       nextCursor: string | null;
       hasMore: boolean;
       rawCount: number;
-      degraded: boolean;
+      liveOk: boolean;
     }> => {
       let page = await fetchPostsFast({ limit: PAGE_SIZE, cursor, exclude });
       let rawCount = page.posts.length;
-      let degraded = page.degraded;
+      let liveOk = page.liveOk;
       let filtered = filterByInterests(page.posts, interestsRef.current);
       let tries = 0;
       while (filtered.length === 0 && page.hasMore && tries < 4) {
@@ -490,10 +489,10 @@ export default function RealFeed() {
         if (!page.nextCursor) break;
         page = await fetchPostsFast({ limit: PAGE_SIZE, cursor: page.nextCursor, exclude });
         rawCount = page.posts.length;
-        degraded = page.degraded;
+        liveOk = page.liveOk;
         filtered = filterByInterests(page.posts, interestsRef.current);
       }
-      return { posts: filtered, nextCursor: page.nextCursor, hasMore: page.hasMore, rawCount, degraded };
+      return { posts: filtered, nextCursor: page.nextCursor, hasMore: page.hasMore, rawCount, liveOk };
     },
     []
   );
@@ -735,13 +734,13 @@ export default function RealFeed() {
       // newest unseen posts (loop start) instead of stopping. The server
       // filters the excluded ids, so the returned page is guaranteed new.
       const page = await fetchFeedPage(hasMore && pageCursor ? pageCursor : undefined, excluded);
-      if (page.degraded && page.posts.length === 0 && feedStateRef.current.length > 0) {
+      const add = page.posts.filter((p) => !feedStateRef.current.some((prev) => prev.id === p.id));
+      if (!page.liveOk && add.length === 0) {
+        // The optimized endpoint failed and the client-side fallback had no
+        // new posts either — a real failure, not an exhausted feed.
         setFetchError("Couldn't load more posts. Check your connection and try again.");
-        setPageCursor(page.nextCursor);
-        setHasMore(page.hasMore);
         return false;
       }
-      const add = page.posts.filter((p) => !feedStateRef.current.some((prev) => prev.id === p.id));
       const nextFeed = [...feedStateRef.current, ...add].slice(0, 90);
       if (add.length > 0) {
         setFeed(nextFeed);
