@@ -999,12 +999,14 @@ async function toPost(item: Item): Promise<PostView> {
   // Video: ONLY the post's own source video (RSS enclosure/embed, the
   // linked news article's embedded video, or Reddit's own media). Archive/
   // stock lookups attached clips that did not match the post — removed.
-  // Images: the feed item's own thumbnail wins when it is high-resolution
-  // (fast + on-topic); otherwise the topic image resolver runs (its
-  // sources are all requested at >=1600px).
+  // Images: brand posts use their own logo so profiles are visible;
+  // otherwise the feed item's own thumbnail wins when it is high-resolution,
+  // otherwise the topic image resolver runs (its sources are all requested at >=1600px).
   let images: string[];
   const upgradedThumb = item.thumb ? upgradeImageUrl(item.thumb) : "";
-  if (upgradedThumb && isHighResImage(upgradedThumb)) {
+  if (brandPoster?.logo) {
+    images = [brandPoster.logo];
+  } else if (upgradedThumb && isHighResImage(upgradedThumb)) {
     images = [upgradedThumb];
   } else {
     const media = await fetchMediaForTopic(item.topic, item.title);
