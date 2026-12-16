@@ -678,29 +678,19 @@ export default function RealFeed() {
     }
   }, [hasMore, pageCursor]);
 
-  // Keep fetching batches until the visible (filtered) feed has enough
-  // posts buffered ahead of the window, or there is no more content.
+  // Fetch the next batch from the server using the cursor, dedupe against
+  // what we already have. Appends one batch per call — no while loop, so
+  // scrolling fetches one page at a time and never burns through the feed.
   const refillVisible = useCallback(async (): Promise<void> => {
-    while (
-      hasMore &&
-      !fetchingMoreRef.current &&
-      visibleFeed.length < scrollOffset + WINDOW_SIZE + WINDOW_SIZE / 2
-    ) {
-      await fetchMore();
-    }
-  }, [hasMore, visibleFeed.length, scrollOffset, fetchMore]);
+    await fetchMore();
+  }, [fetchMore]);
 
   // Reset the scroll window whenever the view changes.
   useEffect(() => {
     setScrollOffset(0);
     fetchingMoreRef.current = false;
     setFocusedIdx(-1);
-    // If the new filter leaves fewer visible posts than the window, refill
-    // from the server so the feed doesn't look empty.
-    if (visibleFeed.length < WINDOW_SIZE && hasMore && !loadingMore && pageCursor) {
-      void refillVisible();
-    }
-  }, [activeKey, hashtagFilter, tabMode, authorFilter, visibleFeed.length, hasMore, loadingMore, pageCursor, refillVisible]);
+  }, [activeKey, hashtagFilter, tabMode, authorFilter]);
 
   useEffect(() => {
     windowedRef.current = windowedFeed;
