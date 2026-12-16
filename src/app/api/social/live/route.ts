@@ -71,11 +71,9 @@ function parseExclude(raw: string | null): Set<string> {
   return ids;
 }
 
-function respond(data: LivePageResponse) {
+function respond(data: LivePageResponse, cacheControl: string) {
   return NextResponse.json(data, {
-    headers: {
-      "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600",
-    },
+    headers: { "Cache-Control": cacheControl },
   });
 }
 
@@ -119,7 +117,7 @@ export async function GET(req: Request) {
     const point = decodeCursor(cursor);
     if (!point) {
       // Corrupt cursor: stop instead of silently repeating the newest page.
-      return respond({ posts: [], nextCursor: null, hasMore: false, cached: cacheState, generatedAt: new Date().toISOString() });
+      return respond({ posts: [], nextCursor: null, hasMore: false, cached: cacheState, generatedAt: new Date().toISOString() }, "private, no-store");
     }
     let lo = 0;
     let hi = ordered.length;
@@ -134,6 +132,12 @@ export async function GET(req: Request) {
   const page = ordered.slice(start, start + limit);
   const nextCursor = page.length > 0 ? encodeCursor(page[page.length - 1]) : null;
   const hasMore = start + page.length < ordered.length;
+  // Paginated responses are per-client (they carry the client's exclude
+  // list), so they must not be shared by the CDN. The first page stays
+  // cacheable for fast repeat visits.
+  const cacheControl = cursor || exclude.size > 0
+    ? "private, no-store"
+    : "public, s-maxage=600, stale-while-revalidate=3600";
 
-  return respond({ posts: page, nextCursor, hasMore, cached: cacheState, generatedAt: new Date().toISOString() });
+  return respond({ posts: page, nextCursor, hasMore, cached: cacheState, generatedAt: new Date().toISOString() }, cacheControl);
 }

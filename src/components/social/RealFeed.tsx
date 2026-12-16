@@ -759,12 +759,19 @@ export default function RealFeed() {
     }
   }, [fetchFeedPage, hasMore, pageCursor]);
 
+  const fetchMoreRef = useRef(fetchMore);
+  useEffect(() => {
+    fetchMoreRef.current = fetchMore;
+  });
+
   // Fetch the next batch from the server using the cursor, dedupe against
   // what we already have. Appends one batch per call — no while loop, so
   // scrolling fetches one page at a time and never burns through the feed.
-  const refillVisible = useCallback(async (): Promise<void> => {
-    await fetchMore();
-  }, [fetchMore]);
+  // refillVisible is stable and always calls the latest fetchMore (via a
+  // ref) so an observer re-subscription can't refetch a stale page.
+  const refillVisible = useCallback(() => {
+    void fetchMoreRef.current();
+  }, []);
 
   // Reset the scroll window whenever the view changes.
   useEffect(() => {
