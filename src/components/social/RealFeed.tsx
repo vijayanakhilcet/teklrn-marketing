@@ -226,6 +226,10 @@ export default function RealFeed() {
   // until the user clicks the banner, X-style.
   const feedStateRef = useRef<PostView[]>([]);
   const pendingStateRef = useRef<PostView[]>([]);
+  // Ids the server returned but the client did not add (filtered out by
+  // interests, or duplicates). The next request must exclude them too,
+  // otherwise the loop keeps handing back the same invisible post.
+  const skippedIdsRef = useRef<string[]>([]);
   const interestsRef = useRef<string[]>(interests);
   const activeKeyStateRef = useRef<string>(activeKey);
   const engagementRef = useRef<EngagementState>(engagement);
@@ -478,11 +482,14 @@ export default function RealFeed() {
       hasMore: boolean;
       rawCount: number;
       liveOk: boolean;
+      rawIds: string[];
     }> => {
+      const rawIds: string[] = [];
       let page = await fetchPostsFast({ limit: PAGE_SIZE, cursor, exclude });
       let rawCount = page.posts.length;
       let liveOk = page.liveOk;
       let filtered = filterByInterests(page.posts, interestsRef.current);
+      rawIds.push(...page.posts.map((p) => p.id));
       let tries = 0;
       while (filtered.length === 0 && page.hasMore && tries < 4) {
         tries += 1;
@@ -491,8 +498,16 @@ export default function RealFeed() {
         rawCount = page.posts.length;
         liveOk = page.liveOk;
         filtered = filterByInterests(page.posts, interestsRef.current);
+        rawIds.push(...page.posts.map((p) => p.id));
       }
-      return { posts: filtered, nextCursor: page.nextCursor, hasMore: page.hasMore, rawCount, liveOk };
+      return {
+        posts: filtered,
+        nextCursor: page.nextCursor,
+        hasMore: page.hasMore,
+        rawCount,
+        liveOk,
+        rawIds: rawIds.slice(0, 300),
+      };
     },
     []
   );
@@ -510,6 +525,8 @@ export default function RealFeed() {
         return;
       }
       saveCached(activeKey, page.posts);
+      const loadedIds = new Set(page.posts.map((p) => p.id));
+      skippedIdsRef.current = page.rawIds.filter((id) => !loadedIds.has(id)).slice(-120);
       setFeed(page.posts);
       setPendingPosts([]);
       setPageCursor(page.nextCursor);
@@ -726,10 +743,11 @@ export default function RealFeed() {
     setLoadingMore(true);
     setFetchError(null);
     try {
-      const excluded = [
+      const baseExcluded = [
         ...feedStateRef.current.map((p) => p.id),
         ...pendingStateRef.current.map((p) => p.id),
       ];
+      const excluded = Array.from(new Set([...baseExcluded, ...skippedIdsRef.current.slice(-120)]));
       // When the last page is exhausted there is no cursor: ask for the
       // newest unseen posts (loop start) instead of stopping. The server
       // filters the excluded ids, so the returned page is guaranteed new.
@@ -742,6 +760,10 @@ export default function RealFeed() {
         return false;
       }
       const nextFeed = [...feedStateRef.current, ...add].slice(0, 90);
+      const nextFeedIds = new Set(nextFeed.map((p) => p.id));
+      skippedIdsRef.current = [...skippedIdsRef.current, ...page.rawIds]
+        .filter((id) => !nextFeedIds.has(id))
+        .slice(-120);
       if (add.length > 0) {
         setFeed(nextFeed);
         saveCached(activeKeyStateRef.current, nextFeed);
