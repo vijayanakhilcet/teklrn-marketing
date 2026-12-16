@@ -82,19 +82,34 @@ function saveCached(key: string, posts: PostView[]) {
   } catch {}
 }
 
+const PAGE_SIZE = 15;
+
+function makeCursor(post: PostView): string {
+  return `${post.created}|${post.id}`;
+}
+
 // Primary feed source: the server-aggregated, edge-cached
 // /api/social/live payload (one fast GET). Falls back to the full
 // in-browser aggregation only if that endpoint is unavailable/empty.
-// Returns a page of posts with a cursor for the next batch.
-async function fetchPostsFast(fresh = false, limit = 15, cursor?: string): Promise<{
+// Supports keyset pagination (opaque created|id cursor) and an `exclude`
+// list of ids already rendered, so pages never repeat and the feed can
+// loop from the newest unseen post when the server window is exhausted.
+async function fetchPostsFast(opts: {
+  fresh?: boolean;
+  limit?: number;
+  cursor?: string;
+  exclude?: string[];
+} = {}): Promise<{
   posts: PostView[];
   nextCursor: string | null;
   hasMore: boolean;
 }> {
+  const { fresh = false, limit = PAGE_SIZE, cursor, exclude } = opts;
   try {
     const url = new URL("/api/social/live", window.location.origin);
     url.searchParams.set("limit", String(limit));
     if (cursor) url.searchParams.set("cursor", cursor);
+    if (exclude && exclude.length > 0) url.searchParams.set("exclude", exclude.join(","));
     if (fresh) url.searchParams.set("fresh", "1");
     const res = await fetch(url.toString(), {
       signal: AbortSignal.timeout(45000),
@@ -113,7 +128,25 @@ async function fetchPostsFast(fresh = false, limit = 15, cursor?: string): Promi
     /* fall through to client aggregation */
   }
   const all = await fetchLive();
-  return { posts: all, nextCursor: null, hasMore: false };
+  const excluded = new Set(exclude ?? []);
+  const pool = all.filter((p) => !excluded.has(p.id));
+  let start = 0;
+  if (cursor) {
+    const sep = cursor.lastIndexOf("|");
+    const time = new Date(sep > 0 ? cursor.slice(0, sep) : cursor).getTime();
+    const id = sep > 0 ? cursor.slice(sep + 1) : "";
+    start = pool.findIndex((p) => {
+      const t = new Date(p.created).getTime();
+      return t < time || (t === time && (!id || p.id < id));
+    });
+    if (start < 0) start = pool.length;
+  }
+  const page = pool.slice(start, start + limit);
+  return {
+    posts: page,
+    nextCursor: page.length > 0 ? makeCursor(page[page.length - 1]) : null,
+    hasMore: start + page.length < pool.length,
+  };
 }
 
 function filterByInterests(posts: PostView[], ints: string[]): PostView[] {
@@ -167,6 +200,7 @@ export default function RealFeed() {
   const [xpToast, setXpToast] = useState<{ id: number; text: string } | null>(null);
   const [seenAuthors, setSeenAuthors] = useState<string[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [pageCursor, setPageCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [focusedIdx, setFocusedIdx] = useState(-1);
@@ -176,7 +210,6 @@ export default function RealFeed() {
   // Constant DOM footprint: only `WINDOW_SIZE` posts are mounted at once.
   // Scrolling slides the window instead of appending forever.
   const WINDOW_SIZE = 24;
-  const BATCH_SIZE = 15;
 
   const feedRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
@@ -428,23 +461,57 @@ export default function RealFeed() {
     loadProfile();
   }, [user]);
 
-  const load = useCallback(async (forceFresh = false) => {
-    try {
-      const page = await fetchPostsFast(forceFresh, BATCH_SIZE);
-      const filtered = filterByInterests(page.posts, interests);
-      saveCached(activeKey, filtered);
-      if (filtered.length > 0) {
-        setFeed(filtered);
-        setPendingPosts([]);
-        setPageCursor(page.nextCursor);
-        setHasMore(page.hasMore);
+  // Fetch one page that survives the client-side interest filter. If the
+  // first page holds no matches (possible with narrow interests), walk a
+  // few pages forward instead of rendering an empty feed — but never loop
+  // past a handful of pages, so a filter that matches nothing falls back
+  // to the empty state rather than burning through the whole feed.
+  const fetchFeedPage = useCallback(
+    async (cursor?: string, exclude: string[] = []): Promise<{
+      posts: PostView[];
+      nextCursor: string | null;
+      hasMore: boolean;
+      rawCount: number;
+    }> => {
+      let page = await fetchPostsFast({ limit: PAGE_SIZE, cursor, exclude });
+      let rawCount = page.posts.length;
+      let filtered = filterByInterests(page.posts, interestsRef.current);
+      let tries = 0;
+      while (filtered.length === 0 && page.hasMore && tries < 4) {
+        tries += 1;
+        if (!page.nextCursor) break;
+        page = await fetchPostsFast({ limit: PAGE_SIZE, cursor: page.nextCursor, exclude });
+        rawCount = page.posts.length;
+        filtered = filterByInterests(page.posts, interestsRef.current);
       }
+      return { posts: filtered, nextCursor: page.nextCursor, hasMore: page.hasMore, rawCount };
+    },
+    []
+  );
+
+  const load = useCallback(async () => {
+    try {
+      const page = await fetchFeedPage();
+      // A completely empty response means the feed is genuinely empty (or
+      // the source is temporarily unavailable); keep any cached paint rather
+      // than blanking it. An empty *filtered* page with raw posts means the
+      // interests match nothing up front — show the empty state with a way
+      // out instead of resurrecting the old topic.
+      if (page.posts.length === 0 && page.rawCount === 0) {
+        setLoaded(true);
+        return;
+      }
+      saveCached(activeKey, page.posts);
+      setFeed(page.posts);
+      setPendingPosts([]);
+      setPageCursor(page.nextCursor);
+      setHasMore(page.hasMore);
     } catch {
-      /* ignore */
+      /* keep cached paint */
     } finally {
       setLoaded(true);
     }
-  }, [interests, activeKey]);
+  }, [fetchFeedPage, activeKey]);
 
   useEffect(() => {
     load();
@@ -465,22 +532,10 @@ export default function RealFeed() {
       setFeed(cached);
       setPendingPosts([]);
     }
-    // Refresh immediately for the NEW selection (load() would close over
-    // the previous interests), and cache the result under the new key.
-    void (async () => {
-      try {
-        const { posts: fresh } = await fetchPostsFast();
-        const filtered = filterByInterests(fresh, next);
-        saveCached(key, filtered);
-        if (filtered.length > 0) {
-          setFeed(filtered);
-          setPendingPosts([]);
-        }
-        setLoaded(true);
-      } catch {
-        /* keep cached paint */
-      }
-    })();
+    // The load effect (which depends on interests/activeKey) refetches the
+    // first page for the new selection and resets the cursor, so the feed
+    // can never keep paginating the old topic's cursor.
+    setScrollOffset(0);
   }
 
   // Hashtag click: filter feed
@@ -500,6 +555,8 @@ export default function RealFeed() {
     setFeed((prev) => [...pendingPosts, ...prev].slice(0, 90));
     setPendingPosts([]);
     setHashtagFilter("");
+    setScrollOffset(0);
+    setFocusedIdx(-1);
     requestAnimationFrame(() => {
       feedRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     });
@@ -655,28 +712,37 @@ export default function RealFeed() {
   // Cursor-based batch fetch: appends the next page of server-aggregated
   // posts, deduped against what we already have. Updates the cursor so the
   // following call returns the page after this one.
-  const fetchMore = useCallback(async (): Promise<void> => {
-    if (fetchingMoreRef.current || !hasMore || !pageCursor) return;
+  const fetchMore = useCallback(async (): Promise<boolean> => {
+    if (fetchingMoreRef.current) return false;
     fetchingMoreRef.current = true;
     setLoadingMore(true);
+    setFetchError(null);
     try {
-      const page = await fetchPostsFast(false, BATCH_SIZE, pageCursor);
-      const filtered = filterByInterests(page.posts, interestsRef.current);
-      saveCached(activeKeyStateRef.current, filtered);
-      setFeed((prev) => {
-        const ids = new Set(prev.map((p) => p.id));
-        const add = filtered.filter((p) => !ids.has(p.id));
-        return add.length ? [...prev, ...add] : prev;
-      });
+      const excluded = [
+        ...feedStateRef.current.map((p) => p.id),
+        ...pendingStateRef.current.map((p) => p.id),
+      ];
+      // When the last page is exhausted there is no cursor: ask for the
+      // newest unseen posts (loop start) instead of stopping. The server
+      // filters the excluded ids, so the returned page is guaranteed new.
+      const page = await fetchFeedPage(hasMore && pageCursor ? pageCursor : undefined, excluded);
+      const add = page.posts.filter((p) => !feedStateRef.current.some((prev) => prev.id === p.id));
+      const nextFeed = [...feedStateRef.current, ...add].slice(0, 90);
+      if (add.length > 0) {
+        setFeed(nextFeed);
+        saveCached(activeKeyStateRef.current, nextFeed);
+      }
       setPageCursor(page.nextCursor);
       setHasMore(page.hasMore);
+      return add.length > 0 || page.hasMore;
     } catch {
-      /* keep existing, will retry on next scroll */
+      setFetchError("Couldn't load more posts. Check your connection and try again.");
+      return false;
     } finally {
       fetchingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [hasMore, pageCursor]);
+  }, [fetchFeedPage, hasMore, pageCursor]);
 
   // Fetch the next batch from the server using the cursor, dedupe against
   // what we already have. Appends one batch per call — no while loop, so
@@ -842,6 +908,16 @@ export default function RealFeed() {
       setSeenAuthors(next);
       saveSeenAuthors(next);
     }
+  }
+
+  function clearInterests() {
+    setInterests([]);
+    saveInterests([]);
+    setActiveKey(DEFAULT_KEY);
+    setHashtagFilter("");
+    setAuthorFilter("");
+    setTabMode("foryou");
+    setScrollOffset(0);
   }
 
   function navReset() {
@@ -1034,6 +1110,19 @@ export default function RealFeed() {
             </div>
           )}
 
+          {fetchError && (
+            <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-400/30 bg-orange-400/10 px-3 py-2 text-xs text-orange-200">
+              <span>{fetchError}</span>
+              <button
+                onClick={() => void fetchMore()}
+                disabled={loadingMore}
+                className="font-semibold text-white underline underline-offset-2 disabled:opacity-50"
+              >
+                {loadingMore ? "Retrying…" : "Retry"}
+              </button>
+            </div>
+          )}
+
           {/* Stories row (scrolls away under the sticky header) */}
           {storyAuthors.length > 0 && (
             <div className="border-b border-white/10 px-3 py-3">
@@ -1183,6 +1272,23 @@ export default function RealFeed() {
                           ? "No posts from this author in the current feed."
                           : "No posts yet. Tap Interests to select topics."}
                   </p>
+                  {tabMode === "foryou" && !hashtagFilter && !authorFilter && interests.length > 0 && (
+                    <button
+                      onClick={clearInterests}
+                      className="mt-3 rounded-full border border-white/15 px-4 py-1.5 text-xs font-semibold text-gray-300 transition-colors hover:border-white/30"
+                    >
+                      Clear interests
+                    </button>
+                  )}
+                  {tabMode === "foryou" && !hashtagFilter && !authorFilter && hasMore && (
+                    <button
+                      onClick={() => void fetchMore()}
+                      disabled={loadingMore}
+                      className="mt-2 text-xs font-semibold text-brand-blue hover:text-brand-blueDark disabled:opacity-50"
+                    >
+                      {loadingMore ? "Loading…" : "Load more posts"}
+                    </button>
+                  )}
                 </div>
               )
             ) : (

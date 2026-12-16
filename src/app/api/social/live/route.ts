@@ -22,6 +22,55 @@ interface LivePageResponse {
   generatedAt: string;
 }
 
+/**
+ * Opaque cursor encoding the keyset (created, id). The id tiebreaker keeps
+ * posts that share a timestamp from being skipped or repeated. Legacy
+ * timestamp-only cursors are still accepted.
+ */
+interface CursorPoint {
+  time: number;
+  id: string;
+}
+
+function encodeCursor(post: PostView): string {
+  return `${post.created}|${post.id}`;
+}
+
+function decodeCursor(cursor: string): CursorPoint | null {
+  const sep = cursor.lastIndexOf("|");
+  if (sep <= 0) {
+    const legacy = new Date(cursor).getTime();
+    return Number.isNaN(legacy) ? null : { time: legacy, id: "" };
+  }
+  const time = new Date(cursor.slice(0, sep)).getTime();
+  if (Number.isNaN(time)) return null;
+  return { time, id: cursor.slice(sep + 1) };
+}
+
+function beforeCursor(post: PostView, point: CursorPoint): boolean {
+  const time = new Date(post.created).getTime();
+  if (time !== point.time) return time < point.time;
+  if (!point.id) return true;
+  return post.id < point.id;
+}
+
+function compareNewestFirst(a: PostView, b: PostView): number {
+  const ta = new Date(a.created).getTime();
+  const tb = new Date(b.created).getTime();
+  if (ta !== tb) return tb - ta;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+function parseExclude(raw: string | null): Set<string> {
+  const ids = new Set<string>();
+  if (!raw) return ids;
+  for (const part of raw.split(",")) {
+    const id = part.trim();
+    if (id) ids.add(id);
+  }
+  return ids;
+}
+
 function respond(data: LivePageResponse) {
   return NextResponse.json(data, {
     headers: {
@@ -53,18 +102,37 @@ export async function GET(req: Request) {
     cacheState = fresh ? "recomputed" : "computed";
   }
 
-  // Keyset pagination: newest-first, return items strictly older than cursor.
-  let filtered = all;
+  // Keyset pagination over a deterministic newest-first ordering. When the
+  // client passes `exclude` (ids already rendered), the page is chosen from
+  // the remaining posts; with no cursor that is the loop start (newest
+  // unseen), so pagination wraps instead of ending when the aggregation is
+  // exhausted. Excluded ids are filtered before the page slice so the
+  // returned page never contains something the client already has.
+  const exclude = parseExclude(url.searchParams.get("exclude"));
+  const ordered = exclude.size > 0
+    ? all.filter((p) => !exclude.has(p.id)).sort(compareNewestFirst)
+    : all.slice().sort(compareNewestFirst);
+
+  let start = 0;
   if (cursor) {
-    const cursorTime = new Date(cursor).getTime();
-    if (!Number.isNaN(cursorTime)) {
-      filtered = all.filter((p) => new Date(p.created).getTime() < cursorTime);
+    const point = decodeCursor(cursor);
+    if (!point) {
+      // Corrupt cursor: stop instead of silently repeating the newest page.
+      return respond({ posts: [], nextCursor: null, hasMore: false, cached: cacheState, generatedAt: new Date().toISOString() });
     }
+    let lo = 0;
+    let hi = ordered.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (beforeCursor(ordered[mid], point)) hi = mid;
+      else lo = mid + 1;
+    }
+    start = lo;
   }
 
-  const page = filtered.slice(0, limit);
-  const nextCursor = page.length > 0 ? page[page.length - 1].created : null;
-  const hasMore = nextCursor != null && filtered.length > limit;
+  const page = ordered.slice(start, start + limit);
+  const nextCursor = page.length > 0 ? encodeCursor(page[page.length - 1]) : null;
+  const hasMore = start + page.length < ordered.length;
 
   return respond({ posts: page, nextCursor, hasMore, cached: cacheState, generatedAt: new Date().toISOString() });
 }
