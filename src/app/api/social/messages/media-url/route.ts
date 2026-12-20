@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     // RLS on storage.objects select requires auth.uid(); storage.select policy
     // allows any authenticated user, but we additionally verify the uploader
     // is the requester by checking object ownership implicitly via path.
-    const media_url = await getSignedMediaUrl(path);
+    const media_url = await getSignedMediaUrl(path, client);
     return NextResponse.json({ media_url });
   } catch (err) {
     console.error("Signed media url error:", err);

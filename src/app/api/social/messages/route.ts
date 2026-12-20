@@ -70,12 +70,15 @@ export async function POST(req: Request) {
       if (!name || !member_ids || !member_ids.includes(user.id)) {
         return NextResponse.json({ error: "Invalid group request" }, { status: 400 });
       }
-      const { conversationId } = await createGroupConversation({
-        creator_id: user.id,
-        name,
-        avatar_url: avatar_url ?? null,
-        member_ids: member_ids as string[],
-      });
+      const { conversationId } = await createGroupConversation(
+        {
+          creator_id: user.id,
+          name,
+          avatar_url: avatar_url ?? null,
+          member_ids: member_ids as string[],
+        },
+        client
+      );
       if (message) {
         await sendMessage({
           conversation_id: conversationId,
@@ -90,11 +93,14 @@ export async function POST(req: Request) {
     if (!other_user_id || other_user_id === user.id) {
       return NextResponse.json({ error: "Invalid user" }, { status: 400 });
     }
-    const { conversationId, messageId } = await createDirectConversation({
-      creator_id: user.id,
-      other_user_id,
-      firstMessage: message,
-    });
+    const { conversationId, messageId } = await createDirectConversation(
+      {
+        creator_id: user.id,
+        other_user_id,
+        firstMessage: message,
+      },
+      client
+    );
     return NextResponse.json({ conversationId, messageId });
   } catch (err) {
     console.error("Create conversation error:", err);

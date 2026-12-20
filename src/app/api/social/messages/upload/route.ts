@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid file type" }, { status: 400 });
     }
 
-    const { url, path } = await getSignedUploadUrl(filename);
+    const { url, path } = await getSignedUploadUrl(filename, client);
     return NextResponse.json({ url, path });
   } catch (err) {
     console.error("Signed upload url error:", err);

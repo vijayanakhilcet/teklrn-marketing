@@ -92,6 +92,15 @@ create policy "participants insert own"
   on public.conversation_participants for insert
   with check (auth.uid() = user_id);
 
+drop policy if exists "participants insert creator" on public.conversation_participants;
+create policy "participants insert creator"
+  on public.conversation_participants for insert
+  with check (exists (
+    select 1 from public.conversations c
+    where c.id = public.conversation_participants.conversation_id
+      and c.created_by = auth.uid()
+  ));
+
 create policy "participants update own"
   on public.conversation_participants for update
   using (auth.uid() = user_id);
@@ -116,6 +125,28 @@ create policy "messages update sender"
 create policy "messages delete sender"
   on public.messages for delete
   using (auth.uid() = sender_id);
+
+-- 5b. Keep conversations.updated_at fresh when messages are written. The
+-- trigger runs as its owner (security definer) so any participant can reply
+-- without needing a direct update policy on conversations.
+create or replace function public.touch_conversation_updated_at()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  update public.conversations
+  set updated_at = now()
+  where id = new.conversation_id;
+  return new;
+end;
+$$;
+
+drop trigger if exists messages_touch_conversation on public.messages;
+create trigger messages_touch_conversation
+  after insert or update on public.messages
+  for each row execute function public.touch_conversation_updated_at();
 
 -- 6. Realtime: enable replication for live + presence + broadcast
 -- (idempotent: tables may already be in the publication from a previous run)

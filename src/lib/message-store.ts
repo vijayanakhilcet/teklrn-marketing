@@ -353,26 +353,22 @@ export async function sendMessage(
     .select("id")
     .single();
   if (error) throw error;
-  // Bump last activity (service role; not part of the RLS-enforced insert).
-  const write = needWrite();
-  await write
-    .from("conversations")
-    .update({ updated_at: new Date().toISOString() })
-    .eq("id", input.conversation_id);
   return { id: (data as { id: string }).id };
 }
 
-export async function createDirectConversation(input: {
-  creator_id: string;
-  other_user_id: string;
-  firstMessage?: {
-    message_type: "text" | "image" | "voice" | "system";
-    content?: string | null;
-    media_url?: string | null;
-    media_duration_sec?: number | null;
-  };
-}): Promise<{ conversationId: string; messageId?: string }> {
-  const db = needWrite();
+export async function createDirectConversation(
+  input: {
+    creator_id: string;
+    other_user_id: string;
+    firstMessage?: {
+      message_type: "text" | "image" | "voice" | "system";
+      content?: string | null;
+      media_url?: string | null;
+      media_duration_sec?: number | null;
+    };
+  },
+  db: SupabaseClient = needWrite()
+): Promise<{ conversationId: string; messageId?: string }> {
   const { data: existing } = await db
     .from("conversation_participants")
     .select("conversation_id")
@@ -403,11 +399,19 @@ export async function createDirectConversation(input: {
     if (convErr) throw convErr;
     conversationId = conv.id;
 
-    const { error: pErr } = await db.from("conversation_participants").insert([
-      { conversation_id: conversationId, user_id: input.creator_id, role: "admin" },
-      { conversation_id: conversationId, user_id: input.other_user_id, role: "member" },
-    ]);
-    if (pErr) throw pErr;
+    const { error: creatorErr } = await db.from("conversation_participants").insert({
+      conversation_id: conversationId,
+      user_id: input.creator_id,
+      role: "admin",
+    });
+    if (creatorErr) throw creatorErr;
+
+    const { error: otherErr } = await db.from("conversation_participants").insert({
+      conversation_id: conversationId,
+      user_id: input.other_user_id,
+      role: "member",
+    });
+    if (otherErr) throw otherErr;
   }
 
   let messageId: string | undefined;
@@ -423,13 +427,15 @@ export async function createDirectConversation(input: {
   return { conversationId: conversationId!, messageId };
 }
 
-export async function createGroupConversation(input: {
-  creator_id: string;
-  name: string;
-  avatar_url?: string | null;
-  member_ids: string[];
-}): Promise<{ conversationId: string }> {
-  const db = needWrite();
+export async function createGroupConversation(
+  input: {
+    creator_id: string;
+    name: string;
+    avatar_url?: string | null;
+    member_ids: string[];
+  },
+  db: SupabaseClient = needWrite()
+): Promise<{ conversationId: string }> {
   const { data: conv, error: convErr } = await db
     .from("conversations")
     .insert({
@@ -444,14 +450,26 @@ export async function createGroupConversation(input: {
   const conversationId = conv.id;
 
   const now = new Date().toISOString();
-  const rows = input.member_ids.map((userId) => ({
+  const { error: creatorErr } = await db.from("conversation_participants").insert({
     conversation_id: conversationId,
-    user_id: userId,
-    role: userId === input.creator_id ? "admin" : "member",
+    user_id: input.creator_id,
+    role: "admin",
     joined_at: now,
-  }));
-  const { error: pErr } = await db.from("conversation_participants").insert(rows);
-  if (pErr) throw pErr;
+  });
+  if (creatorErr) throw creatorErr;
+
+  const otherRows = input.member_ids
+    .filter((userId) => userId !== input.creator_id)
+    .map((userId) => ({
+      conversation_id: conversationId,
+      user_id: userId,
+      role: "member" as const,
+      joined_at: now,
+    }));
+  if (otherRows.length > 0) {
+    const { error: pErr } = await db.from("conversation_participants").insert(otherRows);
+    if (pErr) throw pErr;
+  }
 
   return { conversationId };
 }
@@ -468,16 +486,20 @@ export async function markRead(
     .eq("user_id", uid);
 }
 
-export async function getSignedUploadUrl(filename: string): Promise<{ url: string; path: string }> {
-  const db = needWrite();
+export async function getSignedUploadUrl(
+  filename: string,
+  db: SupabaseClient = needWrite()
+): Promise<{ url: string; path: string }> {
   const path = `chat/${Date.now()}-${Math.random().toString(36).slice(2)}/${filename}`;
   const { data, error } = await db.storage.from("chat-media").createSignedUploadUrl(path);
   if (error) throw error;
   return { url: data.signedUrl, path };
 }
 
-export async function getSignedMediaUrl(path: string): Promise<string> {
-  const db = needWrite();
+export async function getSignedMediaUrl(
+  path: string,
+  db: SupabaseClient = needWrite()
+): Promise<string> {
   const { data } = await db.storage.from("chat-media").createSignedUrl(path, 3600);
   return data?.signedUrl || path;
 }
