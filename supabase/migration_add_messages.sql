@@ -118,9 +118,36 @@ create policy "messages delete sender"
   using (auth.uid() = sender_id);
 
 -- 6. Realtime: enable replication for live + presence + broadcast
-alter publication supabase_realtime add table public.conversations;
-alter publication supabase_realtime add table public.conversation_participants;
-alter publication supabase_realtime add table public.messages;
+-- (idempotent: tables may already be in the publication from a previous run)
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'conversations'
+  ) then
+    execute 'alter publication supabase_realtime add table public.conversations';
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'conversation_participants'
+  ) then
+    execute 'alter publication supabase_realtime add table public.conversation_participants';
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'messages'
+  ) then
+    execute 'alter publication supabase_realtime add table public.messages';
+  end if;
+end $$;
 
 -- 7. Storage bucket: chat-media (private; access via signed URLs gated by participation)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -130,7 +157,10 @@ values (
   false,
   52428800,                                   -- 50 MB
   array['image/jpeg','image/png','image/gif','image/webp','audio/webm','audio/ogg','audio/mp4','video/mp4']
-) on conflict (id) do nothing;
+) on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "chat-media authenticated upload" on storage.objects;
 drop policy if exists "chat-media owner read" on storage.objects;
