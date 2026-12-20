@@ -8,6 +8,7 @@ import AuthModal from "@/components/social/AuthModal";
 import RealPost from "@/components/social/RealPost";
 import SkeletonPost from "@/components/social/SkeletonPost";
 import SponsoredPost from "@/components/social/SponsoredPost";
+import MessageButton from "@/components/social/MessageButton";
 import { VideoProvider } from "@/components/social/VideoContext";
 import { fetchLive } from "@/app/social/live";
 import { createPost } from "@/lib/social-store";
@@ -442,8 +443,13 @@ export default function RealFeed() {
     };
     checkAuth();
     const handleStorage = () => checkAuth();
+    const handleAuthChanged = () => checkAuth();
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    window.addEventListener("teklrn:auth-changed", handleAuthChanged);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("teklrn:auth-changed", handleAuthChanged);
+    };
   }, []);
 
   // Load profile + follows
@@ -1401,6 +1407,7 @@ export default function RealFeed() {
                     <div className="text-gray-500 text-xs truncate">@{meOr.username ?? meOr.id?.slice(0, 6) ?? ""}</div>
                   </div>
                 </div>
+                <MessageButton userId={meOr.id} me={meOr.id} />
               </div>
             ) : (
               <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">

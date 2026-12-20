@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { createAuthClient } from "@/lib/supabase-auth";
 
 export async function GET() {
   try {
+    const supabase = createAuthClient();
     if (!supabase) {
       return NextResponse.json({ user: null });
     }
 
     const { data: { user }, error } = await supabase.auth.getUser();
-    
+
     if (error || !user) {
       return NextResponse.json({ user: null });
     }

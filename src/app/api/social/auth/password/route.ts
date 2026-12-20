@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { NextResponse } from "next/server";
+import { createAuthClient } from "@/lib/supabase-auth";
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   try {
+    const supabase = createAuthClient();
     if (!supabase) {
       return NextResponse.json({ error: "Supabase not configured" }, { status: 500 });
     }
@@ -26,12 +27,14 @@ export async function POST(req: NextRequest) {
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
+      // Session cookies are written by the cookie-based client.
       return NextResponse.json({ user: data.user, session: data.session });
     } else {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
+      // The cookie-based client persists the session onto the response cookies.
       return NextResponse.json({ user: data.user, session: data.session });
     }
   } catch (err) {

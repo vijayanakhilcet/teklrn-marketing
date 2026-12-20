@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { NextResponse } from "next/server";
+import { createAuthClient } from "@/lib/supabase-auth";
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   try {
+    const supabase = createAuthClient();
     if (!supabase) {
       return NextResponse.json({ error: "Supabase not configured" }, { status: 500 });
     }
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid provider" }, { status: 400 });
     }
 
-    const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL || "https://teklrn.com"}/social`;
+    const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL || "https://teklrn.com"}/api/social/auth/callback`;
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: provider as "github" | "google",

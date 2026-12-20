@@ -30,6 +30,7 @@ export default function AuthModal({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Authentication failed");
+      window.dispatchEvent(new Event("teklrn:auth-changed"));
       onClose();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Authentication failed.");
