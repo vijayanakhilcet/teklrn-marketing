@@ -80,13 +80,27 @@ create policy "conversations update creator"
 
 -- conversation_participants: participants read own row + roster; any participant may insert own join row;
 -- server-side (service role) manages bulk roster writes for group creation.
+drop policy if exists "participants read" on public.conversation_participants;
+
+create or replace function public.is_conversation_member(conv_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.conversation_participants
+    where conversation_id = conv_id
+      and user_id = auth.uid()
+  );
+$$;
+
+grant execute on function public.is_conversation_member(uuid) to authenticated, anon;
+
 create policy "participants read"
   on public.conversation_participants for select
-  using (exists (
-    select 1 from public.conversation_participants cp
-    where cp.conversation_id = public.conversation_participants.conversation_id
-      and cp.user_id = auth.uid()
-  ));
+  using (public.is_conversation_member(conversation_id));
 
 create policy "participants insert own"
   on public.conversation_participants for insert
