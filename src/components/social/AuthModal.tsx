@@ -7,7 +7,7 @@ export default function AuthModal({
   initialMode = "in",
 }: {
   onClose: () => void;
-  initialMode?: "in" | "up";
+  initialMode?: "in" | "up" | "reset";
 }) {
   const [mode, setMode] = useState<"in" | "up" | "reset">(initialMode);
   const [email, setEmail] = useState("");

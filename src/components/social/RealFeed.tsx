@@ -192,7 +192,7 @@ export default function RealFeed() {
   const [pendingPosts, setPendingPosts] = useState<PostView[]>([]);
   const [following, setFollowing] = useState<Set<string>>(new Set());
   const [showAuth, setShowAuth] = useState(false);
-  const [authMode, setAuthMode] = useState<"in" | "up">("in");
+  const [authMode, setAuthMode] = useState<"in" | "up" | "reset">("in");
   const [showInterests, setShowInterests] = useState(false);
   const [tabMode, setTabMode] = useState<"foryou" | "videos" | "saved">("foryou");
   const [authorFilter, setAuthorFilter] = useState<string>("");
@@ -385,7 +385,7 @@ export default function RealFeed() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function openAuth(mode: "in" | "up") {
+  function openAuth(mode: "in" | "up" | "reset") {
     setAuthMode(mode);
     setShowAuth(true);
   }
@@ -1089,6 +1089,9 @@ export default function RealFeed() {
                 <div className="flex items-center gap-2">
                   <button onClick={() => openAuth("in")} className="text-xs text-gray-300 hover:text-white border border-white/15 rounded-full px-3 py-1 transition-colors">
                     Sign in
+                  </button>
+                  <button onClick={() => openAuth("reset")} className="text-xs text-gray-400 hover:text-white border border-white/15 rounded-full px-3 py-1 transition-colors">
+                    Forgot password?
                   </button>
                   <button onClick={() => openAuth("up")} className="text-xs font-semibold text-white bg-brand-blue rounded-full px-3 py-1 hover:bg-brand-blueDark transition-colors">
                     Sign up
