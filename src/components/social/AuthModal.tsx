@@ -9,12 +9,13 @@ export default function AuthModal({
   onClose: () => void;
   initialMode?: "in" | "up";
 }) {
-  const [mode, setMode] = useState<"in" | "up">(initialMode);
+  const [mode, setMode] = useState<"in" | "up" | "reset">(initialMode);
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [name, setName] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -39,6 +40,28 @@ export default function AuthModal({
     }
   }
 
+  async function requestReset(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    try {
+      const baseUrl = typeof window === "undefined" ? "http://localhost:3000" : window.location.origin;
+      const res = await fetch(`${baseUrl}/api/social/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Could not request reset");
+      setSent(true);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not request reset");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function oauth(provider: "github" | "google") {
     try {
       const baseUrl = typeof window === "undefined" ? "http://localhost:3000" : window.location.origin;
@@ -54,6 +77,58 @@ export default function AuthModal({
     } catch (e) {
       setErr(e instanceof Error ? e.message : "OAuth failed.");
     }
+  }
+
+  if (mode === "reset") {
+    return (
+      <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0b0b0d] p-6">
+          <h2 className="mb-4 text-lg font-bold text-white">Reset password</h2>
+
+          {sent ? (
+            <>
+              <p className="mb-4 text-sm text-gray-300">
+                If an account exists for that email, we sent a reset link. Open it on this device to set a new password.
+              </p>
+              <button
+                type="button"
+                onClick={() => { setSent(false); setEmail(""); }}
+                className="w-full rounded-full border border-white/15 px-4 py-2.5 text-sm text-white hover:bg-white/5"
+              >
+                Send another
+              </button>
+            </>
+          ) : (
+            <form onSubmit={requestReset}>
+              <label className="mb-1 block text-xs text-gray-400">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="mb-3 w-full rounded-lg bg-white/5 px-3 py-2 text-sm text-white border border-white/15 focus:border-brand-blue focus:outline-none"
+              />
+              {err && <p className="mb-3 text-xs text-red-400">{err}</p>}
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-full bg-brand-blue px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-blueDark disabled:opacity-50"
+              >
+                {busy ? "Sending..." : "Send reset link"}
+              </button>
+            </form>
+          )}
+
+          <button
+            type="button"
+            onClick={() => { setMode("in"); setSent(false); setErr(""); }}
+            className="mt-3 w-full text-xs text-gray-500 hover:text-white"
+          >
+            Back to sign in
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -95,6 +170,18 @@ export default function AuthModal({
           placeholder="••••••••"
           className="w-full rounded-lg bg-white/5 border border-white/15 text-white px-3 py-2 text-sm mb-4 focus:border-brand-blue focus:outline-none"
         />
+
+        {mode === "in" && (
+          <div className="mb-3 text-right">
+            <button
+              type="button"
+              onClick={() => { setMode("reset"); setSent(false); setErr(""); }}
+              className="text-xs text-gray-400 hover:text-white"
+            >
+              Forgot password?
+            </button>
+          </div>
+        )}
 
         {err && <p className="text-red-400 text-xs mb-3">{err}</p>}
 
