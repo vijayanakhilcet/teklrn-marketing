@@ -7,6 +7,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { ConversationWithMeta } from "@/lib/message-store";
 import MessagesSidebar from "@/components/social/MessagesSidebar";
 import MessageThread from "@/components/social/MessageThread";
+import CreateGroupModal from "@/components/social/CreateGroupModal";
 import { setUnread, getUnread } from "@/lib/unread-state";
 
 type ThreadMessage = {
@@ -36,6 +37,7 @@ export default function MessagesApp({ initialUserId }: { initialUserId: string }
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
   const [mobileThread, setMobileThread] = useState(false);
   const [size, setSize] = useState(isMobile);
+  const [showGroupModal, setShowGroupModal] = useState(false);
   const searchParams = useSearchParams();
   const channelRef = useRef<RealtimeChannel | null>(null);
   const presenceRef = useRef<RealtimeChannel | null>(null);
@@ -291,7 +293,7 @@ export default function MessagesApp({ initialUserId }: { initialUserId: string }
               setActive(c);
               loadThreadMessages(c.id);
             }}
-            onNewGroup={() => {}}
+            onNewGroup={() => setShowGroupModal(true)}
             refresh={load}
           />
         )}
@@ -320,7 +322,7 @@ export default function MessagesApp({ initialUserId }: { initialUserId: string }
                 me={me}
                 conversations={conversations}
                 onSelect={(c) => { setActive(c); loadThreadMessages(c.id); setMobileThread(true); }}
-                onNewGroup={() => {}}
+                onNewGroup={() => setShowGroupModal(true)}
                 refresh={load}
               />
             )
@@ -343,6 +345,17 @@ export default function MessagesApp({ initialUserId }: { initialUserId: string }
           )}
         </div>
       </div>
+      <CreateGroupModal
+        open={showGroupModal}
+        onClose={() => setShowGroupModal(false)}
+        onCreated={(conversationId) => {
+          setShowGroupModal(false);
+          load();
+          const created = conversations.find((c) => c.id === conversationId);
+          if (created) setActive(created);
+        }}
+        me={me}
+      />
     </div>
   );
 }

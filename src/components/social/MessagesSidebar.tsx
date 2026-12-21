@@ -102,7 +102,7 @@ export default function MessagesSidebar({
       </div>
     </div>
   ) : (
-    <div className="flex flex-col h-full min-w-[280px]">
+      <div className="flex flex-col h-full min-w-[280px] max-w-[420px]">
       <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between bg-black/40">
         <span className="text-white font-semibold text-lg">Messages</span>
         <div className="flex items-center gap-1">
@@ -124,7 +124,16 @@ export default function MessagesSidebar({
       </div>
       <div className="flex-1 overflow-y-auto custom-scroll">
         {conversations.length === 0 ? (
-          <div className="px-4 py-8 text-center text-gray-500 text-sm">No conversations yet</div>
+          <div className="px-4 py-8 text-center">
+            <div className="text-gray-500 text-sm mb-4">No conversations yet</div>
+            <button
+              onClick={() => setOpenSearch(true)}
+              className="w-full py-3 rounded-lg border border-white/20 bg-white/5 text-white hover:bg-white/10 transition-colors flex items-center justify-center gap-2"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+              Start new conversation
+            </button>
+          </div>
         ) : (
           conversations
             .filter((c) => {
