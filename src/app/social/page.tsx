@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SocialFeed from "@/components/social/SocialFeed";
+import ReferralCapture from "@/components/social/ReferralCapture";
 
 export const metadata: Metadata = {
   title: "Teklrn Social — Live from the community",
@@ -33,5 +34,10 @@ export const metadata: Metadata = {
 };
 
 export default function SocialPage() {
-  return <SocialFeed />;
+  return (
+    <>
+      <ReferralCapture />
+      <SocialFeed />
+    </>
+  );
 }

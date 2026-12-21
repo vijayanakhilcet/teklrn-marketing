@@ -1,136 +1,161 @@
 "use client";
 
-import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
-const plans: Record<string, { name: string; price: string; tokens: string }> = {
-  free: { name: "Free", price: "$0/month", tokens: "100K tokens/mo" },
-  pro: { name: "Pro", price: "$10/month", tokens: "2M tokens/mo" },
-  team: { name: "Team", price: "$19/user/month", tokens: "5M tokens/user/mo" },
-  enterprise: { name: "Enterprise", price: "Custom", tokens: "Unlimited tokens" },
-  tokens: { name: "Token Pack", price: "Pay-as-you-go", tokens: "Additional tokens" },
-};
-
-import { Suspense } from "react";
+type Entitlement = { isPro: boolean; plan: string | null; proUntil: string | null };
 
 export default function BillingPage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-brand-black pt-24 pb-32 flex items-center justify-center"><p className="text-gray-400">Loading...</p></div>}>
-      <BillingContent />
-    </Suspense>
-  );
-}
+  const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-function BillingContent() {
-  const searchParams = useSearchParams();
-  const planKey = searchParams.get("plan") || "pro";
-  const plan = plans[planKey] || plans.pro;
-  const [processing, setProcessing] = useState(false);
-  const [success, setSuccess] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/social/entitlement", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (alive) setEntitlement(data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-  function handleCheckout(e: React.FormEvent) {
-    e.preventDefault();
-    setProcessing(true);
-    // Simulate checkout
-    setTimeout(() => {
-      setProcessing(false);
-      setSuccess(true);
-    }, 2000);
+  async function startCheckout(plan: "pro" | "team") {
+    setBusy(plan);
+    setError(null);
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Checkout failed");
+      window.location.href = data.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Checkout failed");
+      setBusy(null);
+    }
   }
 
-  if (success) {
+  async function openPortal() {
+    setBusy("portal");
+    setError(null);
+    try {
+      const res = await fetch("/api/billing/portal", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Portal failed");
+      window.location.href = data.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Portal failed");
+      setBusy(null);
+    }
+  }
+
+  if (loading) {
     return (
-      <div className="min-h-screen bg-brand-black pt-24 pb-32 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 rounded-full bg-green-500/20 flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-          <h1 className="text-2xl font-bold text-white mb-2">Subscription Activated!</h1>
-          <p className="text-gray-400 mb-6">You&apos;re now on the {plan.name} plan with {plan.tokens}.</p>
-          <a href="/usage" className="px-6 py-3 rounded-lg bg-brand-blue text-white font-medium hover:bg-brand-blueDark transition-colors">
-            View Usage Dashboard
-          </a>
-        </div>
-      </div>
+      <main className="mx-auto max-w-3xl px-6 py-24">
+        <div className="h-8 w-48 animate-pulse rounded bg-white/10" />
+        <div className="mt-8 h-40 animate-pulse rounded-2xl bg-white/5" />
+      </main>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-brand-black pt-24 pb-32">
-      <div className="max-w-2xl mx-auto px-6 sm:px-8">
-        <h1 className="text-3xl font-bold text-white mb-8">Checkout</h1>
+  const isPro = Boolean(entitlement?.isPro);
+  const busyLabel = busy ? "Redirecting…" : null;
 
-        {/* Order Summary */}
-        <div className="p-6 rounded-xl border border-white/10 bg-white/5 mb-8">
-          <h2 className="text-white font-semibold mb-4">Order Summary</h2>
-          <div className="flex justify-between text-gray-300 mb-2">
-            <span>Teklrn AI {plan.name} Plan</span>
-            <span className="text-white font-medium">{plan.price}</span>
-          </div>
-          <div className="flex justify-between text-gray-400 text-sm mb-4">
-            <span>Token allowance</span>
-            <span>{plan.tokens}</span>
-          </div>
-          <div className="border-t border-white/10 pt-4 flex justify-between">
-            <span className="text-white font-bold">Total</span>
-            <span className="text-white font-bold">{plan.price}</span>
-          </div>
+  return (
+    <main className="mx-auto max-w-3xl px-6 py-24">
+      <h1 className="text-3xl font-bold text-white">Billing</h1>
+      <p className="mt-2 text-gray-400">
+        Manage your Teklrn Social Pro subscription or upgrade to Team.
+      </p>
+
+      {error && (
+        <div className="mt-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
+          {error}
+        </div>
+      )}
+
+      <section className="mt-8 rounded-2xl border border-white/10 bg-white/[0.02] p-6">
+        <h2 className="font-semibold text-white">Current plan</h2>
+        <p className="mt-1 text-sm text-gray-400">
+          {isPro
+            ? `Active: ${entitlement?.plan === "team" ? "Team" : entitlement?.plan === "pro_trial" ? "Pro trial" : "Pro"}${
+                entitlement?.proUntil
+                  ? ` until ${new Date(entitlement.proUntil).toLocaleDateString()}`
+                  : ""
+              }`
+            : "Free plan"}
+        </p>
+        {isPro && (
+          <button
+            onClick={openPortal}
+            disabled={busy === "portal"}
+            className="mt-4 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-gray-200 hover:bg-white/5 disabled:opacity-50"
+          >
+            {busy === "portal" ? "Opening…" : "Manage subscription"}
+          </button>
+        )}
+      </section>
+
+      <section className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-brand-blue/30 bg-brand-blue/5 p-6">
+          <h2 className="text-lg font-semibold text-white">Teklrn Social Pro</h2>
+          <p className="mt-1 text-sm text-gray-400">$10/month</p>
+          <ul className="mt-3 space-y-1.5 text-sm text-gray-300">
+            <li>Ad-free feed</li>
+            <li>Verified badge</li>
+            <li>Creator analytics</li>
+            <li>Longer media limits + custom themes</li>
+          </ul>
+          <button
+            onClick={() => (isPro ? openPortal() : startCheckout("pro"))}
+            disabled={Boolean(busy)}
+            className="mt-4 w-full rounded-full bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:bg-brand-blueDark disabled:opacity-50"
+          >
+            {isPro ? "Manage subscription" : busyLabel ?? "Subscribe — $10/mo"}
+          </button>
         </div>
 
-        {/* Payment Form */}
-        <form onSubmit={handleCheckout} className="space-y-6">
-          <div>
-            <label className="block text-gray-300 text-sm mb-2">Card Number</label>
-            <input
-              type="text"
-              placeholder="4242 4242 4242 4242"
-              className="w-full rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-white placeholder-gray-500 focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-              required
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">Expiry</label>
-              <input
-                type="text"
-                placeholder="MM/YY"
-                className="w-full rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-white placeholder-gray-500 focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-gray-300 text-sm mb-2">CVC</label>
-              <input
-                type="text"
-                placeholder="123"
-                className="w-full rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-white placeholder-gray-500 focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-                required
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-gray-300 text-sm mb-2">Email</label>
-            <input
-              type="email"
-              placeholder="you@example.com"
-              className="w-full rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-white placeholder-gray-500 focus:border-brand-blue focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
-              required
-            />
-          </div>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
+          <h2 className="text-lg font-semibold text-white">Teklrn AI Team</h2>
+          <p className="mt-1 text-sm text-gray-400">$19/user/month</p>
+          <ul className="mt-3 space-y-1.5 text-sm text-gray-300">
+            <li>Everything in Pro</li>
+            <li>Shared team workspace</li>
+            <li>Higher token limits</li>
+          </ul>
           <button
-            type="submit"
-            disabled={processing}
-            className="w-full py-3 rounded-lg bg-brand-blue text-white font-semibold hover:bg-brand-blueDark transition-colors disabled:opacity-50"
+            onClick={() => (isPro ? openPortal() : startCheckout("team"))}
+            disabled={Boolean(busy)}
+            className="mt-4 w-full rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-gray-200 hover:bg-white/5 disabled:opacity-50"
           >
-            {processing ? "Processing..." : `Subscribe to ${plan.name}`}
+            {isPro ? "Manage subscription" : busyLabel ?? "Choose Team"}
           </button>
-          <p className="text-gray-500 text-xs text-center">
-            14-day free trial. Cancel anytime. Secured by Stripe.
-          </p>
-        </form>
-      </div>
-    </div>
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] p-6">
+        <h2 className="font-semibold text-white">Teklrn AI tokens</h2>
+        <p className="mt-1 text-sm text-gray-400">
+          Purchase additional tokens pay-as-you-go on the{" "}
+          <a href="/usage" className="text-brand-blue hover:underline">
+            usage dashboard
+          </a>
+          .
+        </p>
+      </section>
+
+      <p className="mt-6 text-center text-xs text-gray-500">
+        Secure checkout powered by Stripe. Cancel anytime from the customer portal.
+      </p>
+    </main>
   );
 }

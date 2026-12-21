@@ -1,3 +1,5 @@
+"use client";
+
 import { type Persona, type BrandPoster } from "@/app/social/data";
 import { useState } from "react";
 

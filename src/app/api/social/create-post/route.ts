@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { notifySearchEngines } from "@/lib/indexnow";
 
 export async function POST(req: NextRequest) {
   try {
@@ -39,6 +40,12 @@ export async function POST(req: NextRequest) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+
+    const base = process.env.NEXT_PUBLIC_APP_URL || "https://teklrn.com";
+    void notifySearchEngines([
+      `${base}/social/post/${data.id}`,
+      `${base}/social`,
+    ]).catch(() => {});
 
     return NextResponse.json({ success: true, post: data });
   } catch (err) {

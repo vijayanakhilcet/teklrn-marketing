@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "verify:seo": "tsx scripts/verify-seo-feed.ts",
+    "verify:billing": "tsx scripts/verify-billing-webhook.ts",
+    "verify:ads": "tsx scripts/verify-feed-ads.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

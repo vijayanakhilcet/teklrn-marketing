@@ -7,12 +7,13 @@ import Avatar from "@/components/social/Avatar";
 import AuthModal from "@/components/social/AuthModal";
 import RealPost from "@/components/social/RealPost";
 import SkeletonPost from "@/components/social/SkeletonPost";
-import SponsoredPost from "@/components/social/SponsoredPost";
+import SponsorSlot from "@/components/social/SponsorSlot";
+import { usePro } from "@/components/social/use-pro";
 import MessageButton from "@/components/social/MessageButton";
 import { VideoProvider } from "@/components/social/VideoContext";
 import { fetchLive } from "@/app/social/live";
 import { createPost } from "@/lib/social-store";
-import { topics, sponsors } from "@/app/social/data";
+import { topics } from "@/app/social/data";
 import { type PostView, type Profile } from "@/lib/social-store";
 import {
   award,
@@ -182,6 +183,7 @@ export function extractHashtags(text: string): string[] {
 }
 
 export default function RealFeed() {
+  const pro = usePro();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [me, setMe] = useState<Profile | null>(null);
   const [interests, setInterests] = useState<string[]>(loadInterests);
@@ -1373,13 +1375,10 @@ export default function RealFeed() {
                             onReport={() => hidePost(pv.id)}
                           />
                           {(i + 1) % 7 === 0 && (
-                            <SponsoredPost
-                              key={`sponsor-${i}`}
-                              sponsor={sponsors[Math.floor(i / 7) % sponsors.length]!}
-                            />
+                            <SponsorSlot key={`sponsor-${i}`} index={i} />
                           )}
                         </>
-                        {(i + 1) % 10 === 0 && <AdSlot key={`ad-${i}`} />}
+                        {!pro && (i + 1) % 10 === 0 && <AdSlot key={`ad-${i}`} />}
                       </div>
                     );
                   })}
