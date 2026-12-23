@@ -1000,9 +1000,8 @@ async function toPost(item: Item): Promise<PostView> {
   // topic — always high-resolution, always topic-related, never 404s).
   // YouTube/thumbnails are intentionally NOT used as post images: maxresdefault
   // doesn't exist for most videos and thumb paths break constantly.
-  let images: string[];
   const media = await fetchMediaForTopic(item.topic, item.title);
-  images = media.images.length > 0 ? media.images : [`https://picsum.photos/seed/${item.topic}-${hash(item.title)}/1600/900`];
+  const images: string[] = media.images.length > 0 ? media.images : [`https://picsum.photos/seed/${item.topic}-${hash(item.title)}/1600/900`];
 
   const video = item.videoEmbed ?? undefined;
 
