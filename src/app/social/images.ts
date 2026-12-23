@@ -193,9 +193,13 @@ const STOCK_IMAGES: Record<string, string[]> = {
 // Deterministic high-resolution (>=1920px longest edge) image URL for a post
 // topic/title. Uses the curated per-topic Unsplash set (upgraded to w=1920) or
 // a topic/title-seeded picsum fallback. Never a keyword/placeholder.
-export function postImageUrl(topic: string, title?: string): string {
-  const seed = encodeURIComponent(`${topic}|${title ?? ""}`);
-  return `https://picsum.photos/seed/${seed}/1920/1080`;
+export async function postImageUrl(topic: string, title?: string): Promise<string> {
+  try {
+    return await resolveImage(topic + (title ? " " + title : ""));
+  } catch {
+    const seed = encodeURIComponent(`${topic}|${title ?? ""}`);
+    return `https://picsum.photos/seed/${seed}/1920/1080`;
+  }
 }
 
 // Pexels API (requires NEXT_PUBLIC_PEXELS_API_KEY env var).

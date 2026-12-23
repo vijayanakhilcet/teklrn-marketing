@@ -16,6 +16,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
+    const resolvedImg = img || (await postImageUrl(topic || "World", postBody));
     const { data, error } = await supabase
       .from("posts")
       .insert({
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
         author_verified: false,
         body: postBody,
         topic: topic || "World",
-        img_url: img || postImageUrl(topic || "World", postBody),
+        img_url: resolvedImg,
         video_url: "",
         outlet: "User",
         source_link: "",

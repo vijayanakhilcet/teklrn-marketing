@@ -318,6 +318,7 @@ export async function POST(req: NextRequest) {
       // embedded in its linked news article). Attaching stock/search
       // videos here produced irrelevant clips on the feed.
       const videoUrl: string | null = null;
+      const imgUrl = await postImageUrl(topic, title);
 
       const postData = {
         author_id: `bot-${poster.handle}`,
@@ -329,7 +330,7 @@ export async function POST(req: NextRequest) {
         author_verified: poster.verified ?? false,
         body: `${title}\n\n${desc}\n\n${(poster.hashtags ?? []).slice(0, 3).join(" ")}`,
         topic,
-        img_url: postImageUrl(topic, title),
+        img_url: imgUrl,
         video_url: videoUrl,
         outlet: poster.name,
         source_link: `https://${poster.handle.toLowerCase()}.com`,
