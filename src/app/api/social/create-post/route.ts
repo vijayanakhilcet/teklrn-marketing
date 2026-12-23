@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { notifySearchEngines } from "@/lib/indexnow";
+import { postImageUrl } from "@/app/social/images";
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
         author_verified: false,
         body: postBody,
         topic: topic || "World",
-        img_url: img || "",
+        img_url: img || postImageUrl(topic || "World", postBody),
         video_url: "",
         outlet: "User",
         source_link: "",

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase, supabaseServer } from "@/lib/supabase";
 import { brandPosters, type BrandPoster } from "@/app/social/data";
+import { postImageUrl } from "@/app/social/images";
 
 const BRAND_POST_TEMPLATES = [
   {
@@ -328,7 +329,7 @@ export async function POST(req: NextRequest) {
         author_verified: poster.verified ?? false,
         body: `${title}\n\n${desc}\n\n${(poster.hashtags ?? []).slice(0, 3).join(" ")}`,
         topic,
-        img_url: "",
+        img_url: postImageUrl(topic, title),
         video_url: videoUrl,
         outlet: poster.name,
         source_link: `https://${poster.handle.toLowerCase()}.com`,

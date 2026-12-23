@@ -189,6 +189,22 @@ const STOCK_IMAGES: Record<string, string[]> = {
   ],
 };
 
+function hashStr(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+// Deterministic high-resolution (>=1920px longest edge) image URL for a post
+// topic/title. Uses the curated per-topic Unsplash set (upgraded to w=1920) or
+// a topic/title-seeded picsum fallback. Never a keyword/placeholder.
+export function postImageUrl(topic: string, title?: string): string {
+  const pool = STOCK_IMAGES[topic] ?? STOCK_IMAGES.World ?? [];
+  if (pool.length > 0) return pool[hashStr(topic) % pool.length].replace(/w=\d+/, "w=1920");
+  const seed = encodeURIComponent(`${topic}|${title ?? ""}`);
+  return `https://picsum.photos/seed/${seed}/1920/1080`;
+}
+
 // Pexels API (requires NEXT_PUBLIC_PEXELS_API_KEY env var).
 async function fetchPexelsImages(query: string, perPage = 3): Promise<string[]> {
   const key = process.env.NEXT_PUBLIC_PEXELS_API_KEY;
