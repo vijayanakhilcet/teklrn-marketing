@@ -195,7 +195,7 @@ const STOCK_IMAGES: Record<string, string[]> = {
 // a topic/title-seeded picsum fallback. Never a keyword/placeholder.
 export async function postImageUrl(topic: string, title?: string): Promise<string> {
   try {
-    return await resolveImage(topic + (title ? " " + title : ""));
+    return await resolveImage(topic);
   } catch {
     const seed = encodeURIComponent(`${topic}|${title ?? ""}`);
     return `https://picsum.photos/seed/${seed}/1920/1080`;
