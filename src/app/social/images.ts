@@ -82,42 +82,25 @@ export function upgradeImageUrl(url: string): string {
 // Resolve a real news image for a topic using Wikimedia Commons (free, no key,
 // CORS-enabled). Cached in memory + localStorage; falls back to a stock photo.
 export async function resolveImage(topic: string): Promise<string> {
-  if (mem.has(topic)) return mem.get(topic)!;
-
-  const stored = load();
-  if (stored[topic]) {
-    mem.set(topic, stored[topic]);
-    return stored[topic]!;
-  }
-
   try {
     const q = encodeURIComponent(topic);
     const url =
       `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
       `&gsrsearch=${q}&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url` +
-      `&iiurlwidth=1600&format=json&origin=*`;
+      `&iiurlwidth=1920&format=json&origin=*`;
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (res.ok) {
       const data = (await res.json()) as WikiResp;
       const page = Object.values(data.query?.pages ?? {})[0];
       const info = page?.imageinfo?.[0];
       const hit = info?.thumburl || info?.url;
-      if (hit) {
-        mem.set(topic, hit);
-        stored[topic] = hit;
-        save(stored);
-        return hit;
-      }
+      if (hit) return hit;
     }
   } catch {
-    // fall through to stock photo
+    // fall through
   }
-
-  const fallback = `https://picsum.photos/seed/${encodeURIComponent(topic)}/1600/900`;
-  mem.set(topic, fallback);
-  stored[topic] = fallback;
-  save(stored);
-  return fallback;
+  const seed = encodeURIComponent(topic);
+  return `https://picsum.photos/seed/${seed}/1920/1080`;
 }
 
 // High-resolution fallback stock images per topic (no API key required).
