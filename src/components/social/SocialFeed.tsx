@@ -179,7 +179,7 @@ function DemoFeed() {
     : "";
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-6">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-6">
       <ProfileHeader />
       <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr_300px] gap-6">
         {/* Left nav */}
@@ -214,7 +214,7 @@ function DemoFeed() {
 
         {/* Feed */}
         <main className="border border-white/10 rounded-2xl overflow-hidden bg-[#0b0b0d]">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 social-sticky">
             <div>
               <h1 className="text-white font-bold text-lg leading-tight">For you</h1>
               <p className="text-gray-500 text-xs">
@@ -268,7 +268,7 @@ function DemoFeed() {
 
         {/* Right sidebar */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 space-y-4">
+          <div className="sticky top-24 space-y-4 social-sticky">
             <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
               <div className="flex items-center justify-between mb-1">
                 <h2 className="text-white font-bold text-base">Your profile</h2>

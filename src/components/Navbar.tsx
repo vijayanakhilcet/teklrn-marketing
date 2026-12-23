@@ -1,22 +1,49 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import MessagesUnreadBadge from "@/components/social/MessagesUnreadBadge";
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [navHidden, setNavHidden] = useState(false);
+  const lastY = useRef(0);
+  const hiddenRef = useRef(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", onScroll);
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const down = y > lastY.current && y > 80;
+        const up = y < lastY.current;
+        lastY.current = y;
+        setScrolled(y > 10);
+        let next = hiddenRef.current;
+        if (mobileOpen) next = false;
+        else if (down) next = true;
+        else if (up || y <= 80) next = false;
+        if (next !== hiddenRef.current) {
+          hiddenRef.current = next;
+          setNavHidden(next);
+        }
+        document.body.classList.toggle("nav-hidden", next);
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [mobileOpen]);
 
   return (
     <nav
-      className={`fixed top-0 w-full z-50 transition-all duration-300 ${
+      className={`fixed top-0 w-full z-50 transition-all duration-300 will-change-transform ${
+        navHidden ? "-translate-y-full" : "translate-y-0"
+      } ${
         scrolled
           ? "bg-black/80 backdrop-blur-md border-b border-white/10"
           : "bg-transparent"
@@ -104,12 +131,6 @@ export default function Navbar() {
             >
               GitHub
             </a>
-            <a
-              href="/billing?plan=free"
-              className="px-5 py-2.5 rounded-full bg-brand-blue text-white font-semibold text-sm hover:bg-brand-blueDark transition-colors"
-            >
-              Get Started
-            </a>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               className="md:hidden p-2 text-white"
@@ -186,12 +207,6 @@ export default function Navbar() {
               className="block px-3 py-2 rounded-lg text-gray-300 hover:bg-white/5 hover:text-white transition-colors"
             >
               GitHub
-            </a>
-            <a
-              href="/billing?plan=free"
-              className="block px-4 py-2.5 rounded-full bg-brand-blue text-white text-center font-semibold text-sm hover:bg-brand-blueDark transition-colors"
-            >
-              Get Started
             </a>
           </div>
         </div>

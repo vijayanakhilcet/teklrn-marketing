@@ -80,7 +80,7 @@ function loadCached(key: string): PostView[] {
 function saveCached(key: string, posts: PostView[]) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(posts.slice(0, 90)));
+    localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(posts.slice(0, 200)));
   } catch {}
 }
 
@@ -215,10 +215,8 @@ export default function RealFeed() {
   const [scrollPct, setScrollPct] = useState(0);
   const [scrollOffset, setScrollOffset] = useState(0);
 
-  // Constant DOM footprint: only `WINDOW_SIZE` posts are mounted at once.
-  // Scrolling slides the window instead of appending forever.
-  const WINDOW_SIZE = 24;
-
+  // Constant DOM footprint: posts are painted lazily via
+  // `content-visibility: auto` so memory stays flat while scrolling.
   const feedRef = useRef<HTMLDivElement>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   const topSentinelRef = useRef<HTMLDivElement>(null);
@@ -243,6 +241,7 @@ export default function RealFeed() {
   const seenObserverRef = useRef<IntersectionObserver | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fetchingMoreRef = useRef(false);
+  const exhaustedRef = useRef(false);
   const windowedRef = useRef<PostView[]>([]);
   const handlersRef = useRef<{
     onLike: (pv: PostView) => void;
@@ -482,9 +481,12 @@ export default function RealFeed() {
   // first page holds no matches (possible with narrow interests), walk a
   // few pages forward instead of rendering an empty feed — but never loop
   // past a handful of pages, so a filter that matches nothing falls back
-  // to the empty state rather than burning through the whole feed.
+  // Returns ONE page of server posts, client-side interest-filtered.
+  // No multi-page walk: walking burns the finite pool fast and leaves the
+  // feed with nothing to loop back to. Pagination advances via cursor; the
+  // caller handles exhaustion by looping back to evergreen page 1.
   const fetchFeedPage = useCallback(
-    async (cursor?: string, exclude: string[] = []): Promise<{
+    async (cursor?: string, exclude: string[] = [], fresh = false): Promise<{
       posts: PostView[];
       nextCursor: string | null;
       hasMore: boolean;
@@ -492,29 +494,15 @@ export default function RealFeed() {
       liveOk: boolean;
       rawIds: string[];
     }> => {
-      const rawIds: string[] = [];
-      let page = await fetchPostsFast({ limit: PAGE_SIZE, cursor, exclude });
-      let rawCount = page.posts.length;
-      let liveOk = page.liveOk;
-      let filtered = filterByInterests(page.posts, interestsRef.current);
-      rawIds.push(...page.posts.map((p) => p.id));
-      let tries = 0;
-      while (filtered.length === 0 && page.hasMore && tries < 4) {
-        tries += 1;
-        if (!page.nextCursor) break;
-        page = await fetchPostsFast({ limit: PAGE_SIZE, cursor: page.nextCursor, exclude });
-        rawCount = page.posts.length;
-        liveOk = page.liveOk;
-        filtered = filterByInterests(page.posts, interestsRef.current);
-        rawIds.push(...page.posts.map((p) => p.id));
-      }
+      const page = await fetchPostsFast({ limit: PAGE_SIZE, cursor, exclude, fresh });
+      const filtered = filterByInterests(page.posts, interestsRef.current);
       return {
         posts: filtered,
         nextCursor: page.nextCursor,
         hasMore: page.hasMore,
-        rawCount,
-        liveOk,
-        rawIds: rawIds.slice(0, 300),
+        rawCount: page.posts.length,
+        liveOk: page.liveOk,
+        rawIds: page.posts.map((p) => p.id),
       };
     },
     []
@@ -585,7 +573,7 @@ export default function RealFeed() {
   // Apply pending posts: scroll to top, prepend, dismiss banner
   function applyPending() {
     if (pendingPosts.length === 0) return;
-    setFeed((prev) => [...pendingPosts, ...prev].slice(0, 90));
+    setFeed((prev) => [...pendingPosts, ...prev].slice(0, 200));
     setPendingPosts([]);
     setHashtagFilter("");
     setScrollOffset(0);
@@ -740,11 +728,12 @@ export default function RealFeed() {
   if (tabMode === "videos") filteredFeed = filteredFeed.filter((p) => !!p.video);
   if (tabMode === "saved") filteredFeed = filteredFeed.filter((p) => bookmarks.includes(p.id));
   const visibleFeed = filteredFeed.filter((p) => !reported.has(p.id));
-  const windowedFeed = visibleFeed.slice(scrollOffset, scrollOffset + WINDOW_SIZE);
+  const windowedFeed = visibleFeed;
 
   // Cursor-based batch fetch: appends the next page of server-aggregated
-  // posts, deduped against what we already have. Updates the cursor so the
-  // following call returns the page after this one.
+  // posts, deduped against what we already have. When the finite pool is
+  // exhausted it loops back to evergreen page 1 (clearing the exclude list
+  // except the most recent screenful) so the scroll never hits a hard wall.
   const fetchMore = useCallback(async (): Promise<boolean> => {
     if (fetchingMoreRef.current) return false;
     fetchingMoreRef.current = true;
@@ -756,18 +745,29 @@ export default function RealFeed() {
         ...pendingStateRef.current.map((p) => p.id),
       ];
       const excluded = Array.from(new Set([...baseExcluded, ...skippedIdsRef.current.slice(-120)]));
-      // When the last page is exhausted there is no cursor: ask for the
-      // newest unseen posts (loop start) instead of stopping. The server
-      // filters the excluded ids, so the returned page is guaranteed new.
+
       const page = await fetchFeedPage(hasMore && pageCursor ? pageCursor : undefined, excluded);
       const add = page.posts.filter((p) => !feedStateRef.current.some((prev) => prev.id === p.id));
-      if (!page.liveOk && add.length === 0) {
-        // The optimized endpoint failed and the client-side fallback had no
-        // new posts either — a real failure, not an exhausted feed.
-        setFetchError("Couldn't load more posts. Check your connection and try again.");
+
+      // Pool exhausted: loop back to evergreen page 1 (full replacement) so
+      // the scroll never hits a hard wall. The user re-sees the newest
+      // evergreen posts and can keep scrolling indefinitely.
+      if (add.length === 0 && !page.hasMore && !exhaustedRef.current) {
+        exhaustedRef.current = true;
+        const loopPage = await fetchFeedPage(undefined, []);
+        if (loopPage.posts.length > 0) {
+          setFeed(loopPage.posts);
+          saveCached(activeKeyStateRef.current, loopPage.posts);
+          setPageCursor(loopPage.nextCursor);
+          setHasMore(loopPage.hasMore);
+          exhaustedRef.current = false;
+          return true;
+        }
+        setFetchError("Feed caught up — check back shortly for new posts.");
         return false;
       }
-      const nextFeed = [...feedStateRef.current, ...add].slice(0, 90);
+
+      const nextFeed = [...feedStateRef.current, ...add].slice(0, 200);
       const nextFeedIds = new Set(nextFeed.map((p) => p.id));
       skippedIdsRef.current = [...skippedIdsRef.current, ...page.rawIds]
         .filter((id) => !nextFeedIds.has(id))
@@ -806,6 +806,7 @@ export default function RealFeed() {
   useEffect(() => {
     setScrollOffset(0);
     fetchingMoreRef.current = false;
+    exhaustedRef.current = false;
     setFocusedIdx(-1);
   }, [activeKey, hashtagFilter, tabMode, authorFilter]);
 
@@ -856,27 +857,13 @@ export default function RealFeed() {
     });
   }, [windowedFeed]);
 
-  // Virtualized scroll: a constant DOM window slides over the feed. Bottom
-  // sentinel advances the window (or fetches more at the end); top sentinel
-  // scrolls the window back up. This keeps the mounted node count flat no
-  // matter how long the session runs — videos and images unmount when they
-  // leave the window, so memory and CPU stay bounded.
+  // Bottom sentinel fires ~600px before the true bottom (rootMargin bottom
+  // margin), i.e. well before the user reaches the end — fetch the next page
+  // so there's always more content. Top sentinel snaps back to the top.
   useEffect(() => {
     const bottom = sentinelRef.current;
     const top = topSentinelRef.current;
     if (!bottom || !top) return;
-
-    let ticking = false;
-    function advance(delta: number) {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        setScrollOffset((prev) =>
-          Math.max(0, Math.min(prev + delta, Math.max(0, visibleFeed.length - WINDOW_SIZE)))
-        );
-        ticking = false;
-      });
-    }
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -884,25 +871,18 @@ export default function RealFeed() {
           if (!en.isIntersecting) return;
           const target = en.target as HTMLElement;
           if (target === bottom) {
-            // Slide the window down if there is buffered content; otherwise
-            // fetch the next batch. There is no "caught up" state —
-            // scrolling always yields more content.
-            if (scrollOffset + WINDOW_SIZE < visibleFeed.length) {
-              advance(WINDOW_SIZE / 2);
-            } else {
-              void refillVisible();
-            }
+            void refillVisible();
           } else if (target === top) {
-            advance(-(WINDOW_SIZE / 2));
+            window.scrollTo({ top: 0, behavior: "smooth" });
           }
         });
       },
-      { rootMargin: "400px 0px" },
+      { rootMargin: "0px 0px 600px 0px" },
     );
     observer.observe(bottom);
     observer.observe(top);
     return () => observer.disconnect();
-  }, [visibleFeed.length, scrollOffset, refillVisible]);
+    }, [refillVisible, visibleFeed.length]);
 
   // Reading progress bar.
   useEffect(() => {
@@ -979,7 +959,7 @@ export default function RealFeed() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-6">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-6">
       <ProfileHeader />
       <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr_300px] gap-6">
         {/* Left nav */}
@@ -1049,7 +1029,7 @@ export default function RealFeed() {
         {/* Feed. NOTE: no overflow-hidden here — it breaks position:sticky
             for the header inside (creates its own scroll container). */}
         <main className="border border-white/10 rounded-2xl bg-[#0b0b0d]">
-          <div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl">
+<div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl social-sticky">
             <div>
               <h1 className="text-white font-bold text-lg leading-tight">Home</h1>
               <p className="text-gray-500 text-xs">Real people, real discussions</p>
@@ -1295,7 +1275,7 @@ export default function RealFeed() {
           )}
 
           {/* Feed content */}
-          <div className="relative mt-1" ref={scrollRootRef}>
+          <div className="relative mt-1" ref={scrollRootRef} style={{ overflowAnchor: "none" }}>
             {visibleFeed.length === 0 && pendingPosts.length === 0 ? (
               hashtagFilter ? (
                 <div className="px-4 py-12 text-center">
@@ -1382,16 +1362,19 @@ export default function RealFeed() {
                       </div>
                     );
                   })}
-                  {/* Skeleton placeholders while the next batch loads. These
-                      keep the scroll position stable and give a lightweight
-                      cue that more content is arriving. */}
+                {/* Persistent fixed-height loader container (never collapses,
+                    so scroll position stays stable and no layout shift). */}
+                <div className="min-h-[140px] flex items-center justify-center py-4">
                   {loadingMore && Array.from({ length: 3 }, (_, i) => (
                     <div key={`skeleton-${i}`} className="mb-2">
                       <SkeletonPost />
                     </div>
                   ))}
+                </div>
                 </VideoProvider>
-                <div ref={sentinelRef} className="h-4" />
+                {/* Explicit-height sentinel (never collapses to 0px) so the
+                    IntersectionObserver always has a target to observe. */}
+                <div ref={sentinelRef} className="min-h-[20px] h-[20px] w-full" />
               </div>
             )}
           </div>
@@ -1399,7 +1382,7 @@ export default function RealFeed() {
 
         {/* Right sidebar */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 space-y-4">
+          <div className="sticky top-24 space-y-4 social-sticky">
             {user ? (
               <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
                 <div className="flex items-center gap-2">

@@ -1,6 +1,6 @@
 import { personas, brandPosters, type Persona, type BrandPoster } from "@/app/social/data";
 import type { PostView, Profile } from "@/lib/social-store";
-import { fetchMediaForTopic, isHighResImage, upgradeImageUrl } from "@/app/social/images";
+import { fetchMediaForTopic } from "@/app/social/images";
 import { extractVideoFromHtml } from "@/lib/article-video";
 
 type Feed = {
@@ -996,22 +996,13 @@ async function toPost(item: Item): Promise<PostView> {
   const hashtags = [guestTag, ...(brandPoster?.hashtags ?? [])].filter(Boolean).slice(0, 3).join(" ");
   const body = item.desc && item.desc.length > 40 ? `${item.title}\n\n${item.desc}\n\n${hashtags}` : `${item.title}\n\n${hashtags}`;
 
-  // Video: ONLY the post's own source video (RSS enclosure/embed, the
-  // linked news article's embedded video, or Reddit's own media). Archive/
-  // stock lookups attached clips that did not match the post — removed.
-  // Images: brand posts use their own logo so profiles are visible;
-  // otherwise the feed item's own thumbnail wins when it is high-resolution,
-  // otherwise the topic image resolver runs (its sources are all requested at >=1600px).
+  // Images: always use the topic resolver (curated Unsplash stock images per
+  // topic — always high-resolution, always topic-related, never 404s).
+  // YouTube/thumbnails are intentionally NOT used as post images: maxresdefault
+  // doesn't exist for most videos and thumb paths break constantly.
   let images: string[];
-  const upgradedThumb = item.thumb ? upgradeImageUrl(item.thumb) : "";
-  if (brandPoster?.logo) {
-    images = [brandPoster.logo];
-  } else if (upgradedThumb && isHighResImage(upgradedThumb)) {
-    images = [upgradedThumb];
-  } else {
-    const media = await fetchMediaForTopic(item.topic, item.title);
-    images = media.images.length > 0 ? media.images : [`https://picsum.photos/seed/${hash(item.link)}/1600/900`];
-  }
+  const media = await fetchMediaForTopic(item.topic, item.title);
+  images = media.images.length > 0 ? media.images : [`https://picsum.photos/seed/${item.topic}-${hash(item.title)}/1600/900`];
 
   const video = item.videoEmbed ?? undefined;
 
@@ -1257,9 +1248,9 @@ export async function fetchLive(): Promise<PostView[]> {
   };
   items.sort((a, b) => scoreOf(b) - scoreOf(a));
 
-  const topItems = items.slice(0, 56);
+  const topItems = items.slice(0, 200);
 
-  // Guarantee minimum Space/Sports representation in the top 56 by swapping
+  // Guarantee minimum Space/Sports representation in the top 200 by swapping
   // in the best remaining items of those topics (total size unchanged, so
   // server enrichment cost and client payload are unaffected).
   const ensureTopicQuota = (topic: string, quota: number, videoQuota = 0) => {

@@ -108,7 +108,7 @@ export default function RealPost({
   // Text-only posts render without media. A video player is only shown
   // when the post carries its own video (pv.video).
   return (
-    <article className="px-4 py-3 border-b border-white/10 hover:bg-white/[0.03] transition-colors">
+    <article className="px-4 py-3 border-b border-white/10 hover:bg-white/[0.03] transition-colors cv-auto">
       {/* Outlet label for brand posts */}
       {pv.author?.verified && outletRef && (
         <div className="flex justify-end mb-1" ref={outletRef}>
@@ -171,7 +171,7 @@ export default function RealPost({
             {pv.video ? (
               <MediaPlayer src={pv.video} className="mt-3" />
             ) : (
-              <Carousel images={pv.media ?? []} className="mt-3" />
+              <Carousel images={pv.media ?? []} topic={pv.topic} className="mt-3" />
             )}
             {heartBurst && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

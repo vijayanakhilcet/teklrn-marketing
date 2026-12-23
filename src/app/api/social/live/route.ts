@@ -107,9 +107,9 @@ export async function GET(req: Request) {
   // exhausted. Excluded ids are filtered before the page slice so the
   // returned page never contains something the client already has.
   const exclude = parseExclude(url.searchParams.get("exclude"));
-  // The feed contract is a newest-first window of 90 posts; cap the pool so
-  // pagination and the client's 90-item render cap can't disagree.
-  const ranked = all.slice().sort(compareNewestFirst).slice(0, 90);
+  // The feed contract is a newest-first window of up to 250 posts; cap the pool so
+  // pagination and the client's 200-item render cap can't disagree.
+  const ranked = all.slice().sort(compareNewestFirst).slice(0, 250);
   const ordered = exclude.size > 0 ? ranked.filter((p) => !exclude.has(p.id)) : ranked;
 
   let start = 0;

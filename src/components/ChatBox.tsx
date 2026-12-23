@@ -120,14 +120,14 @@ export default function ChatBox() {
 
   return (
     <div style={font}>
-      {/* Floating button */}
+      {/* Floating chat icon (icon-only, bottom-right) */}
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2 rounded-full bg-white text-gray-700 shadow-[0_2px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.18)] hover:bg-gray-50 transition-all cursor-pointer border border-gray-200 px-4 py-3"
+        className="fixed bottom-6 right-6 z-[9998] flex items-center justify-center w-14 h-14 rounded-full bg-white text-gray-700 shadow-[0_2px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.18)] hover:bg-gray-50 transition-all cursor-pointer border border-gray-200"
         aria-label="Open chat"
+        title="Chat with AI"
       >
         <img src="/2.2.png" alt="Chat" className="w-10 h-10 shrink-0 object-contain rounded-full p-1" />
-        <span className="font-medium text-sm whitespace-nowrap">Chat with AI</span>
       </button>
 
       {/* Popup dialog */}

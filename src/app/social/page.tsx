@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SocialFeed from "@/components/social/SocialFeed";
 import ReferralCapture from "@/components/social/ReferralCapture";
+import ChatBox from "@/components/ChatBox";
 
 export const metadata: Metadata = {
   title: "Teklrn Social — Live from the community",
@@ -35,9 +36,10 @@ export const metadata: Metadata = {
 
 export default function SocialPage() {
   return (
-    <>
+    <div className="pt-20 sm:pt-24">
       <ReferralCapture />
       <SocialFeed />
-    </>
+      <ChatBox />
+    </div>
   );
 }

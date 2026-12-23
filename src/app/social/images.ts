@@ -27,6 +27,14 @@ function save(map: Record<string, string>) {
 // no declared size are assumed full-size (typical for news media URLs).
 export function isHighResImage(url: string): boolean {
   if (!url) return false;
+  // YouTube default thumbnails (hqdefault/sddefault/mqdefault) are low-res
+  // (480x360 / 640x480 / 320x180) — never treat them as high resolution.
+  if (/youtube\.com\/thumbnail|ytimg\.com\/vi\/(?:[^/]+\/)?(?:hqdefault|sddefault|mqdefault|resized|default)\.jpg/i.test(url)) return false;
+  // CDN thumbnail renditions (phys.org tmb, Reuters/Wikimedia thumb, etc.)
+  // are small preview images — reject them so they never become post art.
+  if (/(?:^|\/)(?:tmb|thumb|thumbnail|small|preview|ico|icon)(\/|$)/i.test(url)) return false;
+  // Known low-res width segments in path (e.g. BBC standard/240, /320/, /480/).
+  if (/(?:^|\/)(?:240|320|480|640)(?:\/|$)/i.test(url)) return false;
   let m = url.match(/[?&](?:w|width)=(\d+)/i);
   if (m) return Number(m[1]) >= 1024;
   m = url.match(/-(\d+)px/i);
@@ -47,9 +55,18 @@ export function isHighResImage(url: string): boolean {
 // (WordPress Photon, Pexels, Unsplash…), and picsum size segments.
 export function upgradeImageUrl(url: string): string {
   if (!url) return url;
-  let out = url.replace(
-    /(ichef\.bbci\.co\.uk\/news\/)(\d+)(\/)/,
-    (m, pre: string, w: string, post: string) => (Number(w) < 1280 ? `${pre}1280${post}` : m),
+  let out = url;
+  // Upgrade YouTube default thumbnails to maxresdefault (1920x1080) so video
+  // source images are true HD instead of the 480x360 hqdefault.
+  out = out.replace(
+    /(ytimg\.com\/vi\/)([^\/]+)\/(?:hqdefault|sddefault|mqdefault|resized|default)\.jpg/i,
+    "$1$2/maxresdefault.jpg",
+  );
+  // Upgrade BBC ichef renditions to 1280px width (handles /news/ and /ace/
+  // paths like standard/240).
+  out = out.replace(
+    /(ichef\.bbci\.co\.uk\/)([^\/]+\/)(\d+)(\/)/,
+    (m, pre: string, mid: string, w: string, post: string) => (Number(w) < 1280 ? `${pre}${mid}1280${post}` : m),
   );
   out = out.replace(/([?&](?:w|width)=)(\d+)/i, (m, pre: string, w: string) =>
     Number(w) < 1600 ? `${pre}1600` : m,
@@ -231,6 +248,14 @@ export async function fetchMediaForTopic(topic: string, eventTitle?: string): Pr
     images.push(...pixabayImgs);
   }
 
+  // Curated high-res stock images per topic — always topic-appropriate and
+  // high-resolution (Unsplash). Prefer these over broad Wikimedia lookups
+  // that can return off-topic first hits (e.g. IMF -> coffee cup).
+  const stock = STOCK_IMAGES[topic] ?? STOCK_IMAGES.World;
+  if (stock.length > 0) {
+    images.push(...stock.slice(0, 3));
+  }
+
   // Fallback: Wikimedia Commons for images
   if (images.length === 0) {
     try {
@@ -241,9 +266,9 @@ export async function fetchMediaForTopic(topic: string, eventTitle?: string): Pr
     }
   }
 
-  // Final fallback: stock images per topic
+  // Final fallback: topic-seeded picsum stock images
   if (images.length === 0) {
-    images.push(...(STOCK_IMAGES[topic] ?? STOCK_IMAGES.World));
+    images.push(`https://picsum.photos/seed/${encodeURIComponent(topic)}/${encodeURIComponent(eventTitle ?? "")}/1600/900`);
   }
 
   // Deduplicate, keep high-resolution only, cap images

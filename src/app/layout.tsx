@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import ChatBox from "@/components/ChatBox";
 import PwaRegister from "@/components/PwaRegister";
 import "./globals.css";
 
@@ -107,7 +106,6 @@ export default function RootLayout({
         <Navbar />
         <main>{children}</main>
         <Footer />
-        <ChatBox />
         <PwaRegister />
       </body>
     </html>

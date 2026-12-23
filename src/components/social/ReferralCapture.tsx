@@ -81,7 +81,7 @@ export default function ReferralCapture({ initialRef }: { initialRef?: string })
 
   return (
     <div className="mx-auto max-w-5xl px-4">
-      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-brand-blue/25 bg-gradient-to-r from-brand-blue/10 via-white/[0.02] to-transparent p-3">
+      <div className="mt-4 rounded-2xl border border-brand-blue/25 bg-gradient-to-r from-brand-blue/10 via-white/[0.02] to-transparent p-3 sm:flex sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-white">
             {claimed ? "Referral bonus applied 🎉" : "Invite friends — earn rewards"}
@@ -91,39 +91,41 @@ export default function ReferralCapture({ initialRef }: { initialRef?: string })
           </p>
         </div>
 
-        {inviteLink ? (
-          <>
-            <input
-              readOnly
-              value={inviteLink}
-              onFocus={(e) => e.currentTarget.select()}
-              className="min-w-[220px] flex-1 rounded-full border border-white/15 bg-black/30 px-4 py-1.5 text-xs text-gray-300"
-            />
-            <button
-              onClick={copy}
-              className="rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-gray-200 hover:bg-white/5"
+        <div className="mt-3 sm:mt-0 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 w-full sm:w-auto">
+          {inviteLink ? (
+            <>
+              <input
+                readOnly
+                value={inviteLink}
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full sm:min-w-[220px] rounded-full border border-white/15 bg-black/30 px-4 py-1.5 text-xs text-gray-300 focus:outline-none focus:ring-1 focus:ring-brand-blue"
+              />
+              <button
+                onClick={copy}
+                className="w-full sm:w-auto rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-gray-200 hover:bg-white/5"
+              >
+                {copied ? "Copied" : "Copy"}
+              </button>
+              <button
+                onClick={share}
+                className="w-full sm:w-auto rounded-full bg-brand-blue px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-blueDark"
+              >
+                Share
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/"
+              className="w-full sm:w-auto rounded-full bg-brand-blue px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-blueDark text-center sm:text-left"
             >
-              {copied ? "Copied" : "Copy"}
-            </button>
-            <button
-              onClick={share}
-              className="rounded-full bg-brand-blue px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-blueDark"
-            >
-              Share
-            </button>
-          </>
-        ) : (
-          <Link
-            href="/"
-            className="rounded-full bg-brand-blue px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-blueDark"
-          >
-            Sign in to invite
-          </Link>
-        )}
+              Sign in to invite
+            </Link>
+          )}
 
-        {code && !claimed && (
-          <span className="text-xs text-amber-300">Invite bonus pending</span>
-        )}
+          {code && !claimed && (
+            <span className="text-xs text-amber-300">Invite bonus pending</span>
+          )}
+        </div>
 
         <button
           onClick={() => {

@@ -1,50 +1,77 @@
+"use client";
+
+import { useState } from "react";
+
 export default function ProfileHeader() {
+  const [pulse, setPulse] = useState(false);
+
+  function handleClick() {
+    setPulse(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => setPulse(false), 700);
+  }
+
   return (
-    <div className="relative mb-12">
-      <div className="h-40 sm:h-56 w-full rounded-2xl overflow-hidden border border-white/10">
-        <svg
-          viewBox="0 0 1200 400"
-          preserveAspectRatio="xMidYMid slice"
-          className="w-full h-full"
-          xmlns="http://www.w3.org/2000/svg"
-          role="img"
-          aria-label="Teklrn Social cover"
-        >
-          <defs>
-            <linearGradient id="ph" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#3b82f6" />
-              <stop offset="1" stopColor="#9b72f2" />
-            </linearGradient>
-          </defs>
-          <rect width="1200" height="400" fill="url(#ph)" />
-          <circle cx="180" cy="80" r="160" fill="#ffffff" opacity="0.08" />
-          <circle cx="1050" cy="340" r="200" fill="#ffffff" opacity="0.08" />
+    <header className="mb-4">
+      <button
+        type="button"
+        onClick={handleClick}
+        aria-label="Teklrn Social — scroll to top and refresh"
+        className="group w-full flex items-center justify-between gap-3 rounded-2xl border border-sky-500/20 bg-gradient-to-r from-sky-500/10 via-white/[0.02] to-transparent px-4 py-3 text-left transition-all duration-300 hover:border-sky-400/50 hover:from-sky-500/20 hover:shadow-[0_0_24px_-6px_rgba(56,189,248,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+      >
+        {/* Identity pill */}
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-blue-600 shadow-[0_0_16px_-4px_rgba(56,189,248,0.7)]">
+            <img
+              src="/2.2.png"
+              alt="Teklrn"
+              className="h-9 w-9 object-contain rounded-full p-[8%]"
+            />
+            {/* pulsing live dot */}
+            <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)]" />
+            </span>
+          </div>
 
-          {/* Person: shoulders + neck + head (face and shoulders only) */}
-          <g>
-            <ellipse cx="880" cy="430" rx="260" ry="190" fill="#0b0b0d" opacity="0.85" />
-            <rect x="840" y="250" width="80" height="90" rx="30" fill="#0b0b0d" opacity="0.85" />
-            <circle cx="880" cy="190" r="95" fill="#0b0b0d" opacity="0.9" />
-          </g>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="bg-gradient-to-r from-sky-300 to-blue-400 bg-clip-text text-transparent font-extrabold text-lg tracking-tight">
+                teklrn
+              </span>
+              <span className="rounded-full border border-sky-400/40 bg-sky-400/10 px-2.5 py-0.5 text-xs font-semibold text-sky-300">
+                Social
+              </span>
+            </div>
+            <p className="text-xs text-gray-400 truncate">Live feed · tech, AI, space, sports</p>
+          </div>
+        </div>
 
-          <text
-            x="70"
-            y="230"
-            font-family="Segoe UI, Arial, sans-serif"
-            font-size="120"
-            font-weight="800"
-            fill="#ffffff"
-            letter-spacing="-2"
+        {/* Live activity cue */}
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-gray-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" />
+            Live
+          </span>
+          <span
+            className={`text-sky-400 text-sm transition-all duration-300 ${
+              pulse ? "opacity-100 scale-110" : "opacity-60 group-hover:opacity-100"
+            }`}
           >
-            teklrn
-          </text>
-        </svg>
-      </div>
+            ↻
+          </span>
+        </div>
 
-      {/* Teklrn icon avatar overlapping the banner */}
-      <div className="absolute -bottom-8 left-6 w-20 h-20 rounded-full bg-white p-1 shadow-lg">
-        <img src="/2.2.png" alt="Teklrn" className="w-full h-full object-contain rounded-full p-[10%]" />
-      </div>
-    </div>
+        {/* shimmer on pulse */}
+        {pulse && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden"
+          >
+            <span className="absolute inset-0 -translate-x-full animate-[shimmer_0.7s_ease-out] bg-gradient-to-r from-transparent via-sky-400/30 to-transparent" />
+          </span>
+        )}
+      </button>
+    </header>
   );
 }

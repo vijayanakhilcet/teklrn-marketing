@@ -43,6 +43,11 @@ a {
   100% { transform: scale(1); opacity: 0; }
 }
 
+/* Auto-hide navbar (nav-hidden body class) — reclaims vertical viewport
+   for the feed and pins the compact sticky tab bar to the top edge. */
+body.nav-hidden .social-sticky { top: 0 !important; }
+body.nav-hidden .social-sticky-top { top: 0 !important; }
+
 .heart-pop {
   animation: heart-pop 0.7s ease-out forwards;
 }
@@ -50,6 +55,18 @@ a {
 @keyframes xp-toast {
   from { transform: translateY(8px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* CSS virtualization: skip rendering off-screen feed items to keep
+   scroll FPS high even with 200+ posts in the DOM. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 320px;
 }
 
 .xp-toast {

@@ -1,3 +1,5 @@
+"use client";
+
 import { isAffiliateLink, withTracking } from "@/lib/affiliate";
 
 export default function AffiliateLink({
