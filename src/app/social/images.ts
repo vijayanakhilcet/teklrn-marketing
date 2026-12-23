@@ -157,7 +157,15 @@ const STOCK_IMAGES: Record<string, string[]> = {
 // topic/title. Uses the curated per-topic Unsplash set (upgraded to w=1920) or
 // a topic/title-seeded picsum fallback. Never a keyword/placeholder.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function postImageUrl(topic: string, title?: string): string {
+export async function postImageUrl(topic: string, title?: string): Promise<string> {
+  const imgs = await fetchPixabayImages(topic, 1);
+  if (imgs.length > 0) return imgs[0];
+  // broaden: try the first word only
+  const broad = topic.split(/\s+/)[0];
+  if (broad && broad !== topic) {
+    const imgs2 = await fetchPixabayImages(broad, 1);
+    if (imgs2.length > 0) return imgs2[0];
+  }
   const seed = encodeURIComponent(`${topic}|${title ?? ""}`);
   return `https://picsum.photos/seed/${seed}/1920/1080`;
 }
@@ -183,18 +191,21 @@ async function fetchPexelsImages(query: string, perPage = 3): Promise<string[]> 
 
 // Pixabay API (requires NEXT_PUBLIC_PIXABAY_API_KEY env var).
 async function fetchPixabayImages(query: string, perPage = 3): Promise<string[]> {
-  const key = process.env.NEXT_PUBLIC_PIXABAY_API_KEY;
+  const key = process.env.PIXABAY_API_KEY || process.env.NEXT_PUBLIC_PIXABAY_API_KEY;
   if (!key) return [];
   try {
     const res = await fetch(
-      `https://pixabay.com/api/?key=${key}&q=${encodeURIComponent(query)}&image_type=photo&orientation=horizontal&per_page=${perPage}`,
+      `https://pixabay.com/api/?key=${key}&q=${encodeURIComponent(query)}&image_type=photo&orientation=horizontal&per_page=${perPage}&min_width=1200`,
       { signal: AbortSignal.timeout(8000) },
     );
     if (!res.ok) return [];
     const data = await res.json();
     return (data.hits ?? [])
-      .map((h: { largeImageURL?: string; webformatURL?: string }) => h.largeImageURL ?? h.webformatURL)
-      .filter(Boolean);
+      .map((h: { largeImageURL?: string; webformatURL?: string; imageWidth?: number }) => {
+        if (h.largeImageURL && (h.imageWidth ?? 0) >= 1200) return h.largeImageURL;
+        return null;
+      })
+      .filter(Boolean) as string[];
   } catch {
     return [];
   }
