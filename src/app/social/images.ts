@@ -158,7 +158,7 @@ const STOCK_IMAGES: Record<string, string[]> = {
 // a topic/title-seeded picsum fallback. Never a keyword/placeholder.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function postImageUrl(topic: string, title?: string): Promise<string> {
-  const imgs = await fetchPixabayImages(topic, 1);
+  const imgs = await fetchPixabayImages(topic, 3);
   if (imgs.length > 0) return imgs[0];
   // broaden: try the first word only
   const broad = topic.split(/\s+/)[0];
