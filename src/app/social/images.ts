@@ -1,26 +1,6 @@
 type WikiPage = { imageinfo?: { thumburl?: string; url?: string }[] };
 type WikiResp = { query?: { pages?: Record<string, WikiPage> } };
 
-const mem = new Map<string, string>();
-// v2: v1 cached 800px-wide thumbs; bump to drop them.
-const KEY = "teklrn-social-imgs-hires";
-
-function load(): Record<string, string> {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) || "{}");
-  } catch {
-    return {};
-  }
-}
-
-function save(map: Record<string, string>) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(map));
-  } catch {
-    // ignore quota errors
-  }
-}
-
 // High-resolution gate: false only when the URL itself declares a width
 // below 1024 (w=/width= params, WxH segments, Wikimedia px thumbs, picsum
 // size segments, or a trailing /<width>.jpg CDN rendition). URLs carrying
