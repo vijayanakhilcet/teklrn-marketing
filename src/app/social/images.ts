@@ -126,6 +126,7 @@ export async function resolveImage(topic: string): Promise<string> {
 // linked news article's embedded video — see /api/social/article-video —
 // Reddit's own media, or a video_url stored on the post row) — never a
 // generic/seeded clip.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const STOCK_IMAGES: Record<string, string[]> = {
   AI: [
     "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=1600&q=80",
@@ -256,13 +257,12 @@ export async function fetchMediaForTopic(topic: string, eventTitle?: string): Pr
     images.push(...pixabayImgs);
   }
 
-  // Curated high-res stock images per topic — always topic-appropriate and
-  // high-resolution (Unsplash). Prefer these over broad Wikimedia lookups
-  // that can return off-topic first hits (e.g. IMF -> coffee cup).
-  const stock = STOCK_IMAGES[topic] ?? STOCK_IMAGES.World;
-  if (stock.length > 0) {
-    images.push(...stock.slice(0, 3));
-  }
+  // Curated high-res stock images per topic — picsum (always available,
+  // deterministic per topic/title) since the Unsplash photo IDs were 404.
+  const stock = [0, 1, 2].map((i) =>
+    `https://picsum.photos/seed/${encodeURIComponent(`${topic}|${i}`)}/1920/1080`
+  );
+  images.push(...stock);
 
   // Fallback: Wikimedia Commons for images
   if (images.length === 0) {
@@ -283,5 +283,5 @@ export async function fetchMediaForTopic(topic: string, eventTitle?: string): Pr
   const uniqueImages = images.filter((img, idx, arr) => arr.indexOf(img) === idx).slice(0, 4);
   const hires = uniqueImages.filter(isHighResImage);
   if (hires.length > 0) return { images: hires };
-  return { images: (STOCK_IMAGES[topic] ?? STOCK_IMAGES.World).slice(0, 4) };
+  return { images: [0, 1, 2, 3].map((i) => `https://picsum.photos/seed/${encodeURIComponent(`${topic}|${i}`)}/1920/1080`) };
 }
