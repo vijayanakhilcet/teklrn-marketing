@@ -40,6 +40,7 @@ export async function GET(req: NextRequest) {
       const url = await postImageUrl(t.topic, t.body.slice(0, 120));
       const { error: ue } = await db.from("posts").update({ img_url: url, img: "" }).eq("id", t.id);
       if (ue) failures.push(`${t.id}: ${ue.message}`); else updated++;
+      await new Promise((r) => setTimeout(r, 700));
     }
     return NextResponse.json({ apply: true, scanned: targets.length, updated, failures });
   }
