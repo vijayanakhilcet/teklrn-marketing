@@ -156,13 +156,10 @@ const STOCK_IMAGES: Record<string, string[]> = {
 // Deterministic high-resolution (>=1920px longest edge) image URL for a post
 // topic/title. Uses the curated per-topic Unsplash set (upgraded to w=1920) or
 // a topic/title-seeded picsum fallback. Never a keyword/placeholder.
-export async function postImageUrl(topic: string, title?: string): Promise<string> {
-  try {
-    return await resolveImage(topic);
-  } catch {
-    const seed = encodeURIComponent(`${topic}|${title ?? ""}`);
-    return `https://picsum.photos/seed/${seed}/1920/1080`;
-  }
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function postImageUrl(topic: string, title?: string): string {
+  const keyword = encodeURIComponent(topic.toLowerCase());
+  return `https://loremflickr.com/1920/1080/${keyword}`;
 }
 
 // Pexels API (requires NEXT_PUBLIC_PEXELS_API_KEY env var).
@@ -227,7 +224,7 @@ export async function fetchMediaForTopic(topic: string, eventTitle?: string): Pr
   // Curated high-res stock images per topic — picsum (always available,
   // deterministic per topic/title) since the Unsplash photo IDs were 404.
   const stock = [0, 1, 2].map((i) =>
-    `https://picsum.photos/seed/${encodeURIComponent(`${topic}|${i}`)}/1920/1080`
+    `https://loremflickr.com/1920/1080/${encodeURIComponent(topic.toLowerCase())}?lock=${i}`
   );
   images.push(...stock);
 
@@ -250,5 +247,5 @@ export async function fetchMediaForTopic(topic: string, eventTitle?: string): Pr
   const uniqueImages = images.filter((img, idx, arr) => arr.indexOf(img) === idx).slice(0, 4);
   const hires = uniqueImages.filter(isHighResImage);
   if (hires.length > 0) return { images: hires };
-  return { images: [0, 1, 2, 3].map((i) => `https://picsum.photos/seed/${encodeURIComponent(`${topic}|${i}`)}/1920/1080`) };
+  return { images: [0, 1, 2, 3].map((i) => `https://loremflickr.com/1920/1080/${encodeURIComponent(topic.toLowerCase())}?lock=${i}`) };
 }
