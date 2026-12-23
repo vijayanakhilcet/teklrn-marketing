@@ -8,6 +8,16 @@ const INTERESTS = topics.length ? [...topics] : ["AI","Tech","Space","Science","
 
 function pick<T>(a: T[]): T { return a[Math.floor(Math.random()*a.length)]!; }
 function uid(i: number) { return `seed-${i.toString(36).padStart(6,"0")}`; }
+// Deterministic, always-valid image URL (picsum is stable per seed and never 404s,
+// unlike the topic keywords previously stored in worldEvents.img).
+let seedCounter = 0;
+function imgFor(topic: string, text: string): string {
+  seedCounter++;
+  let h = 0;
+  const s = `${topic}|${text}`;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return `https://picsum.photos/seed/${h.toString(36)}-${seedCounter}/1600/900`;
+}
 
 // Build 200 profiles: brands first, then community.
 const profiles: any[] = [];
@@ -56,14 +66,14 @@ for (let i = 0; i < 200; i++) {
     const ev = pick(worldEvents.filter(e => e.topic === author.interests?.[0]) || worldEvents);
     topic = ev.topic;
     body = ev.text;
-    img = ev.img;
+    img = imgFor(topic, body);
   } else {
     const p = profiles[brandProfiles.length + (i % COMMUNITY_COUNT)];
     author = p;
     const ev = pick(worldEvents);
     topic = ev.topic;
     body = ev.text;
-    img = ev.img;
+    img = imgFor(topic, body);
   }
   const created = new Date(now - (200 - i) * 60_000 * (1 + Math.random()*3)).toISOString();
   posts.push({
