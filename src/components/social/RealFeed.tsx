@@ -233,6 +233,9 @@ export default function RealFeed() {
   const [cmdQuery, setCmdQuery] = useState("");
   const [risingFollowed, setRisingFollowed] = useState<Set<string>>(() => new Set());
   const [topicFilter, setTopicFilter] = useState<string | null>(null);
+  const [collectionFilter, setCollectionFilter] = useState<string | null>(null);
+  const [folderPickTarget, setFolderPickTarget] = useState<PostView | null>(null);
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
   const [compactHeader, setCompactHeader] = useState(false);
   const unreadCount = 3;
   const [interests, setInterests] = useState<string[]>(loadInterests);
@@ -912,27 +915,19 @@ export default function RealFeed() {
 
   function onBookmark(pv: PostView) {
     const exists = bookmarks.includes(pv.id);
-    const next = exists ? bookmarks.filter((id) => id !== pv.id) : [pv.id, ...bookmarks];
-    setBookmarks(next);
-    saveBookmarks(next);
-    if (!exists) gain("bookmark", "Saved");
-    else showToast("Removed from Saved");
-    if (!exists) {
-      questIncrement("bookmarks");
-      // Cycle 29: auto-tag bookmarks into collections by topic.
-      const coll = getCollectionForTopic(pv.topic);
-      setCollections((prev) => ({ ...prev, [coll]: [...(prev[coll] ?? []), pv.id] }));
-      if (next.length === 3) showToast("📚 Collected into a reading list — share it for +25 XP");
+    if (exists) {
+      setBookmarks(bookmarks.filter((id) => id !== pv.id));
+      saveBookmarks(bookmarks.filter((id) => id !== pv.id));
+      setCollections((prev) => {
+        const next = { ...prev };
+        Object.keys(next).forEach((k) => { next[k] = next[k].filter((id) => id !== pv.id); });
+        return next;
+      });
+      showToast("Removed from Saved");
+      return;
     }
-    if (!user) trackGuestInteraction();
-  }
-
-  function getCollectionForTopic(topic?: string | null) {
-    const t = (topic ?? "").toLowerCase();
-    if (t.includes("ai") || t.includes("tech") || t.includes("ai")) return "AI";
-    if (t.includes("video") || t.includes("youtube") || t.includes("stream")) return "Videos";
-    if (t.includes("dev") || t.includes("code") || t.includes("program")) return "Dev";
-    return "Must Read";
+    setFolderPickTarget(pv);
+    setShowFolderPicker(true);
   }
 
   function exportReadingList() {
@@ -1196,7 +1191,7 @@ export default function RealFeed() {
   let filteredFeed = baseFeed;
   if (authorFilter) filteredFeed = filteredFeed.filter((p) => p.author?.id === authorFilter);
   if (tabMode === "videos") filteredFeed = filteredFeed.filter((p) => !!p.video);
-  if (tabMode === "saved") filteredFeed = filteredFeed.filter((p) => bookmarks.includes(p.id));
+  if (tabMode === "saved") filteredFeed = filteredFeed.filter((p) => bookmarks.includes(p.id) && (!collectionFilter || (collections[collectionFilter] ?? []).includes(p.id)));
   if (topicFilter) filteredFeed = filteredFeed.filter((p) => p.topic?.includes(topicFilter));
   const visibleFeed = filteredFeed.filter((p) => !reported.has(p.id));
   const windowedFeed = visibleFeed;
@@ -1701,10 +1696,20 @@ export default function RealFeed() {
               ))}
               {tabMode === "saved" && bookmarks.length > 0 && (
                 <div className="flex items-center gap-1 flex-wrap">
+                  <button
+                    onClick={() => setCollectionFilter(null)}
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors ${collectionFilter === null ? "bg-brand-blue text-white border-brand-blue" : "bg-white/5 text-gray-400 border-white/10 hover:border-white/25 hover:text-white"}`}
+                  >
+                    All ({bookmarks.length})
+                  </button>
                   {Object.entries(collections).map(([name, ids]) => (
-                    <span key={name} className="rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-bold px-2 py-0.5 border border-amber-500/30">
+                    <button
+                      key={name}
+                      onClick={() => setCollectionFilter(name)}
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors ${collectionFilter === name ? "bg-brand-blue text-white border-brand-blue" : "bg-white/5 text-amber-300 border-amber-500/30 hover:bg-white/10 hover:text-white"}`}
+                    >
                       {name} ({ids.length})
-                    </span>
+                    </button>
                   ))}
                   <button
                     onClick={exportReadingList}
@@ -2058,6 +2063,70 @@ export default function RealFeed() {
                     </div>
                   ))
                 )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Cycle 54 — Bookmark folder picker ("Save to Collection") */}
+        {showFolderPicker && folderPickTarget && (
+          <div className="fixed inset-0 z-[10004] bg-black/70 flex items-center justify-center" onClick={() => { setShowFolderPicker(false); setFolderPickTarget(null); }}>
+            <div className="relative w-full max-w-sm rounded-2xl bg-[#0b0b0d] border border-white/10 p-4 shadow-2xl text-white" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-white font-bold text-sm">Save to Collection</span>
+                <button onClick={() => { setShowFolderPicker(false); setFolderPickTarget(null); }} className="p-1 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white">✕</button>
+              </div>
+              <div className="space-y-2">
+                {[
+                  { id: "AI", label: "AI" },
+                  { id: "Dev", label: "Dev" },
+                  { id: "Videos", label: "Videos" },
+                  { id: "Must Read", label: "Must Read" },
+                ].map((folder) => {
+                  const already = (collections[folder.id] ?? []).includes(folderPickTarget.id);
+                  return (
+                    <button
+                      key={folder.id}
+                      onClick={() => {
+                        const coll = folder.id;
+                        setBookmarks((prev) => [...prev, folderPickTarget.id]);
+                        saveBookmarks([...bookmarks, folderPickTarget.id]);
+                        setCollections((prev) => ({
+                          ...prev,
+                          [coll]: already ? prev[coll] : [...(prev[coll] ?? []), folderPickTarget.id],
+                        }));
+                        gain("bookmark", "Saved");
+                        setShowFolderPicker(false);
+                        setFolderPickTarget(null);
+                      }}
+                      className={`flex items-center justify-between px-3 py-2 rounded-xl border transition-colors hover:bg-white/5 ${already ? "bg-brand-blue/10 border-brand-blue/30" : "border-white/10 hover:border-white/25"}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-white font-medium">{folder.label}</span>
+                      </div>
+                      <span className={already ? "text-brand-blue font-bold text-xs" : "text-gray-500 text-xs"}>{already ? "✓ Saved" : "Add"}</span>
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={() => {
+                    const name = window.prompt("New collection name");
+                    if (name) {
+                      setBookmarks((prev) => [...prev, folderPickTarget.id]);
+                      saveBookmarks([...bookmarks, folderPickTarget.id]);
+                      setCollections((prev) => ({
+                        ...prev,
+                        [name]: [...(prev[name] ?? []), folderPickTarget.id],
+                      }));
+                      gain("bookmark", "Saved");
+                    }
+                    setShowFolderPicker(false);
+                    setFolderPickTarget(null);
+                  }}
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-white/10 text-xs hover:bg-white/5 text-white transition-colors"
+                >
+                  <span className="text-lg">➕</span> <span>Create new collection</span>
+                </button>
               </div>
             </div>
           </div>
