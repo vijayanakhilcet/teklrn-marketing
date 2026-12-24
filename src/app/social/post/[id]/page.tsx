@@ -35,6 +35,12 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
       siteName: "Teklrn Social",
       images: [{ url: ogUrl, width: 1200, height: 630 }],
     },
+    twitter: {
+      card: "summary_large_image",
+      title: title,
+      description: body || "A post on Teklrn Social",
+      images: [ogUrl],
+    },
   };
 }
 
