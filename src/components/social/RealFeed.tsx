@@ -208,6 +208,7 @@ export default function RealFeed() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [me, setMe] = useState<Profile | null>(null);
   const [hasSeenProNudge, setHasSeenProNudge] = useState(false);
+  const [topicFilter, setTopicFilter] = useState<string | null>(null);
   const [interests, setInterests] = useState<string[]>(loadInterests);
   const [activeKey, setActiveKey] = useState<string>(cacheKeyFor(loadInterests()));
   const [hashtagFilter, setHashtagFilter] = useState<string>("");
@@ -1098,6 +1099,7 @@ export default function RealFeed() {
   if (authorFilter) filteredFeed = filteredFeed.filter((p) => p.author?.id === authorFilter);
   if (tabMode === "videos") filteredFeed = filteredFeed.filter((p) => !!p.video);
   if (tabMode === "saved") filteredFeed = filteredFeed.filter((p) => bookmarks.includes(p.id));
+  if (topicFilter) filteredFeed = filteredFeed.filter((p) => p.topic?.includes(topicFilter));
   const visibleFeed = filteredFeed.filter((p) => !reported.has(p.id));
   const windowedFeed = visibleFeed;
 
@@ -1510,6 +1512,24 @@ export default function RealFeed() {
                 </span>
                 <span className="text-gray-500">{engagement.xp} XP</span>
               </span>
+              {/* Topic Quick Filters — Cycle 36 */}
+              <div className="flex flex-wrap gap-1 mt-2">
+                {["AI", "Dev", "Videos", "Startup", "Design"].map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setTopicFilter(t)}
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors ${topicFilter === t ? "bg-brand-blue text-white border-brand-blue" : "bg-white/5 text-gray-400 border-white/10 hover:border-white/25 hover:text-white"}`}
+                  >
+                    #{t}
+                  </button>
+                ))}
+                <button
+                  onClick={() => setTopicFilter(null)}
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors ${topicFilter === null ? "bg-brand-blue text-white border-brand-blue" : "bg-white/5 text-gray-400 border-white/10"}`}
+                >
+                  All
+                </button>
+              </div>
               {user ? (
                 <button onClick={signOut} className="text-xs text-gray-400 hover:text-white border border-white/10 rounded-full px-3 py-1 transition-colors">
                   Sign out
