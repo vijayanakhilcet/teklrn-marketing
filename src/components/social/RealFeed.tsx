@@ -228,6 +228,7 @@ export default function RealFeed() {
   const [me, setMe] = useState<Profile | null>(null);
   const [hasSeenProNudge, setHasSeenProNudge] = useState(false);
   const [topicFilter, setTopicFilter] = useState<string | null>(null);
+  const unreadCount = 3;
   const [interests, setInterests] = useState<string[]>(loadInterests);
   const [activeKey, setActiveKey] = useState<string>(cacheKeyFor(loadInterests()));
   const [hashtagFilter, setHashtagFilter] = useState<string>("");
@@ -2370,6 +2371,11 @@ export default function RealFeed() {
                 }`}
               >
                 <span className="text-xs">{item.icon}</span>
+                {item.key === "foryou" && unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-500 border-2 border-[#0b0b0d] text-[8px] text-white font-bold flex items-center justify-center">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                )}
                 <span className={active ? "font-bold" : "text-[10px]"}>{item.label}</span>
               </button>
             );
