@@ -213,6 +213,8 @@ export default function RealFeed() {
   const [hasMore, setHasMore] = useState(true);
   const [focusedIdx, setFocusedIdx] = useState(-1);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showGuestSave, setShowGuestSave] = useState(false);
+  const [guestSaveXp, setGuestSaveXp] = useState(0);
   const [scrollPct, setScrollPct] = useState(0);
   const [scrollOffset, setScrollOffset] = useState(0);
 
@@ -344,6 +346,20 @@ export default function RealFeed() {
       showToast(`+${res.gained} XP · ${label}`);
     }
     return res;
+  }
+
+  function trackGuestInteraction() {
+    if (user) return;
+    try {
+      const key = "teklrn-guest-interactions";
+      const count = (parseInt(localStorage.getItem(key) || "0", 10) || 0) + 1;
+      localStorage.setItem(key, String(count));
+      const xp = engagementRef.current.xp;
+      if (count === 3) {
+        setGuestSaveXp(xp);
+        setShowGuestSave(true);
+      }
+    } catch {}
   }
 
   // Invite friends: native share sheet where available, clipboard otherwise.
@@ -606,7 +622,12 @@ export default function RealFeed() {
   }
 
   async function onLike(pv: PostView) {
-    if (!user) return openAuth("in");
+    if (!user) {
+      trackGuestInteraction();
+      patch(pv.id, (p) => ({ ...p, liked: !p.liked, likeCount: p.likeCount + (p.liked ? -1 : 1) }));
+      if (!pv.liked) gain("like", "Liked");
+      return;
+    }
     patch(pv.id, (p) => ({ ...p, liked: !p.liked, likeCount: p.likeCount + (p.liked ? -1 : 1) }));
     if (!pv.liked) gain("like", "Liked");
     if (pv.id.startsWith("live-")) return;
@@ -650,6 +671,7 @@ export default function RealFeed() {
     saveBookmarks(next);
     if (!exists) gain("bookmark", "Saved");
     else showToast("Removed from Saved");
+    if (!user) trackGuestInteraction();
   }
 
   function onToggleComments(pv: PostView) {
@@ -1537,6 +1559,39 @@ export default function RealFeed() {
             >
               Done
             </button>
+          </div>
+        </div>
+      )}
+
+      {showGuestSave && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowGuestSave(false)} />
+          <div className="relative w-full max-w-md rounded-2xl bg-gray-900 border border-white/10 p-6 shadow-2xl text-white animate-in slide-in-from-bottom-4 duration-300">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0 w-12 h-12 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl">
+                🔥
+              </div>
+              <div className="flex-1">
+                <h3 className="text-lg font-bold">Save Your Progress</h3>
+                <p className="text-sm text-gray-300 mt-1">
+                  You&apos;ve earned <span className="text-amber-400 font-bold">{guestSaveXp} XP</span> and started a Day 1 Streak! Create a free account to lock in your progress before your session resets.
+                </p>
+                <div className="flex gap-3 mt-4">
+                  <button
+                    onClick={() => { openAuth("up"); setShowGuestSave(false); }}
+                    className="flex-1 rounded-full bg-brand-blue text-white font-semibold py-2.5 hover:bg-brand-blueDark transition-colors"
+                  >
+                    Create Free Account
+                  </button>
+                  <button
+                    onClick={() => setShowGuestSave(false)}
+                    className="px-4 py-2.5 rounded-full bg-white/10 text-gray-300 hover:bg-white/20 transition-colors"
+                  >
+                    Later
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
