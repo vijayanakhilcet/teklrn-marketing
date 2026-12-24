@@ -2068,8 +2068,8 @@ export default function RealFeed() {
                       key={entry.id}
                       className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs transition-colors ${isMe ? "bg-brand-blue/10 border border-brand-blue/30" : "hover:bg-white/5"}`}
                     >
-                      <span className={`w-5 text-center font-bold ${rank <= 3 ? "text-yellow-400" : "text-gray-500"}`}>
-                        #{rank}
+                      <span className={`w-6 text-center font-bold ${rank <= 3 ? "text-yellow-400" : "text-gray-500"}`}>
+                        {rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`}
                       </span>
                       <div className="flex items-center gap-1.5 min-w-0">
                         <div className="h-6 w-6 rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 flex items-center justify-center text-[10px] font-bold overflow-hidden border border-white/20">
