@@ -125,6 +125,10 @@ const FEEDS: Feed[] = [
   { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCX6K1nFwY4Jbd57Y8Zr2w2Q", topic: "Tech", outlet: "Linus Tech Tips", weight: 1.2 },
   { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UC8butISFwT-Wl7EV0hUK0BQ", topic: "Tech", outlet: "TED", weight: 1.2 },
   { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCHnyfMqiRRG1u-2MsSQLbXA", topic: "Science", outlet: "Veritasium", weight: 1.2 },
+  { url: "https://www.reddit.com/r/programming/.rss", topic: "Tech", outlet: "Reddit r/programming", weight: 1.0 },
+  { url: "https://www.reddit.com/r/singularity/.rss", topic: "AI", outlet: "Reddit r/singularity", weight: 1.1 },
+  { url: "https://www.reddit.com/r/space/.rss", topic: "Space", outlet: "Reddit r/space", weight: 1.0 },
+  { url: "https://www.reddit.com/r/sports/.rss", topic: "Sports", outlet: "Reddit r/sports", weight: 1.0 },
 ];
 
 type RssItem = { title?: string; link?: string; description?: string; content?: string; thumbnail?: string; pubDate?: string; enclosure?: { url?: string; type?: string }; author?: string; categories?: string[] };
