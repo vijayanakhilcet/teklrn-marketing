@@ -227,6 +227,7 @@ export default function RealFeed() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [me, setMe] = useState<Profile | null>(null);
   const [hasSeenProNudge, setHasSeenProNudge] = useState(false);
+  const [isAnnual, setIsAnnual] = useState(true);
   const [topicFilter, setTopicFilter] = useState<string | null>(null);
   const unreadCount = 3;
   const [interests, setInterests] = useState<string[]>(loadInterests);
@@ -2073,31 +2074,52 @@ export default function RealFeed() {
               )}
             </div>
 
-            <div className="border border-brand-blue/40 rounded-2xl p-4 bg-gradient-to-br from-brand-blue/15 to-transparent">
-              <div className="flex items-center gap-2">
-                <span className="text-white font-bold text-base">Teklrn Social Pro</span>
-                <span className="text-[10px] font-bold text-white bg-brand-blue rounded-full px-2 py-0.5">PRO</span>
+            {/* Cycle 43 — High-converting Pro checkout funnel */}
+            <div className="border border-brand-blue/40 rounded-2xl p-4 bg-gradient-to-br from-brand-blue/10 to-transparent pro-glow relative overflow-hidden">
+              <div className="absolute top-0 right-0 -mx-4 -mt-4 opacity-20">
+                <div className="w-24 h-24 bg-brand-blue/20 rounded-full blur-[60px]"></div>
               </div>
-              <ul className="mt-2 space-y-1 text-xs text-gray-300">
-                <li>· Ad-free feed</li>
-                <li>· Verified badge &amp; analytics</li>
-                <li>· Unlimited AI Copilot</li>
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-white font-bold text-base">Teklrn Social Pro</span>
+                  <span className="text-[10px] font-bold text-white bg-gradient-to-r from-brand-blue via-pro-violet to-brand-blue rounded-full px-2 py-0.5">PRO</span>
+                </div>
+                <span className="text-[10px] text-brand-blue font-bold bg-brand-blue/10 border border-brand-blue/20 rounded-full px-2 py-0.5">Best value</span>
+              </div>
+              <p className="text-xs text-gray-400 mb-3">Join 1,420+ developers &amp; tech curators on Pro — ad-free, unlimited AI, verified badge.</p>
+              <ul className="mt-1 space-y-1 text-xs text-gray-300 mb-3">
+                <li className="flex items-center gap-2"><span className="text-emerald-400">✓</span> Ad-free feed</li>
+                <li className="flex items-center gap-2"><span className="text-emerald-400">✓</span> Holographic Pro badge</li>
+                <li className="flex items-center gap-2"><span className="text-emerald-400">✓</span> Unlimited AI Copilot</li>
+                <li className="flex items-center gap-2"><span className="text-emerald-400">✓</span> Streak Freeze</li>
+                <li className="flex items-center gap-2"><span className="text-emerald-400">✓</span> Post Insights</li>
               </ul>
-              <div className="mt-3 rounded-xl bg-white/5 border border-white/10 p-3">
-                <div className="text-[10px] text-gray-400 font-bold mb-1">💰 Plan Calculator — Cycle 27</div>
-                <div className="flex items-center justify-between text-[11px] text-gray-300">
-                  <span>Monthly: <span className="text-white font-bold">$10/mo</span></span>
-                  <span>Annual: <span className="text-emerald-400 font-bold">$96/yr</span></span>
-                </div>
-                <div className="flex items-center justify-between mt-1 text-[11px] text-gray-300">
-                  <span>Save <span className="text-amber-400 font-bold">$24/yr</span> (20%)</span>
-                  <button onClick={() => showToast("20% off annual! $96/yr")} className="text-[10px] text-brand-blue font-bold hover:text-brand-blue/70">Pick annual →</button>
-                </div>
+              {/* Monthly vs Annual toggle */}
+              <div className="flex items-center gap-2 mb-3 rounded-xl bg-white/5 border border-white/10 p-1">
+                <button
+                  onClick={() => setIsAnnual(false)}
+                  className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${!isAnnual ? "bg-brand-blue text-white shadow-[0_0_12px_rgba(59,130,246,0.5)]" : "text-gray-400 hover:text-white"}`}
+                >
+                  Monthly $10
+                </button>
+                <button
+                  onClick={() => setIsAnnual(true)}
+                  className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${isAnnual ? "bg-brand-blue text-white shadow-[0_0_12px_rgba(59,130,246,0.5)]" : "text-gray-400 hover:text-white"}`}
+                >
+                  Annual $8/mo <span className="text-amber-400">(billed $96/yr)</span>
+                </button>
               </div>
-              <a href="/billing?plan=pro" className="mt-3 block text-center rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-sm font-bold py-2 hover:opacity-90 transition-opacity shadow-[0_0_15px_rgba(251,191,36,0.4)]">
-                Upgrade Pro — $10/mo
+              <div className="mt-2 text-center">
+                <span className={`text-2xl font-bold ${isAnnual ? "text-white" : "text-amber-400"}`}>
+                  ${isAnnual ? "8" : "10"}
+                </span>
+                <span className="text-gray-500 text-xs">/mo</span>
+                <span className="ml-1 text-[10px] text-amber-400 font-bold">Save {isAnnual ? "$24/yr (20%)" : ""}</span>
+              </div>
+              <a href="/billing?plan=pro" className="mt-3 block w-full text-center rounded-xl bg-gradient-to-r from-brand-blue via-pro-violet to-brand-blue text-white text-sm font-bold py-3 shadow-[0_0_20px_rgba(59,130,246,0.5)] hover:opacity-95 transition-all active:scale-[0.98]">
+                Start 7-Day Free Trial
               </a>
-              <p className="text-center text-[10px] text-gray-500 mt-1">Annual: $96/yr (save 20%) · 7-day free trial</p>
+              <p className="text-center text-[10px] text-gray-500 mt-1">Cancel anytime · Annual: $96/yr</p>
             </div>
 
             {/* Leaderboard — Cycle 6 */}
