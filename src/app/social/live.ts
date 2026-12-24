@@ -1332,6 +1332,7 @@ export async function fetchLive(): Promise<PostView[]> {
     }
   };
   ensureOutletQuota("SpaceX", 2);
+  ensureOutletQuota("DocuVault", 3);
   // One floor slot per interview show: a tech-personality conversation must
   // surface in the top 56 even when a same-week news burst outranks it.
   for (const outlet of Array.from(INTERVIEW_OUTLETS)) ensureOutletQuota(outlet, 1);
