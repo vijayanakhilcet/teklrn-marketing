@@ -5,6 +5,7 @@ import Avatar from "@/components/social/Avatar";
 import Carousel from "@/components/social/Carousel";
 import MediaPlayer from "@/components/social/MediaPlayer";
 import { fetchComments, type CommentView, type PostView, type Profile } from "@/lib/social-store";
+import { usePro } from "@/components/social/use-pro";
 
 function ago(created: string) {
   const s = Math.max(0, Math.floor((Date.now() - new Date(created).getTime()) / 1000));
@@ -12,6 +13,13 @@ function ago(created: string) {
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m`;
   return `${Math.floor(m / 60)}h`;
+}
+
+function dayKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 export default function RealPost({
@@ -54,6 +62,18 @@ export default function RealPost({
   const lastTapRef = useRef(0);
   const burstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastBurstRef = useRef(0);
+  const isPro = usePro();
+  const isAuthorPro = isPro && me?.id === pv.author?.id;
+  const [aiUsesToday, setAiUsesToday] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    try {
+      const key = `teklrn-ai-uses-${dayKey(new Date())}`;
+      const raw = localStorage.getItem(key);
+      return raw ? parseInt(raw, 10) || 0 : 0;
+    } catch {
+      return 0;
+    }
+  });
 
   function triggerLikeBurst() {
     const now = Date.now();
@@ -99,6 +119,38 @@ export default function RealPost({
     ]);
   }
 
+  async function openCheckout() {
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ plan: "pro" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (json.url) window.location.href = json.url;
+    } catch {
+      /* checkout unavailable — Stripe not configured */
+    }
+  }
+
+  function incrementAiUse() {
+    if (typeof window === "undefined") return;
+    try {
+      const key = `teklrn-ai-uses-${dayKey(new Date())}`;
+      const next = (parseInt(localStorage.getItem(key) || "0", 10) || 0) + 1;
+      localStorage.setItem(key, String(next));
+      setAiUsesToday(next);
+    } catch {}
+  }
+
+  function onAiChip() {
+    incrementAiUse();
+    if (aiUsesToday + 1 > 2 && !isPro) {
+      openCheckout();
+    }
+  }
+
   const persona = {
     name: pv.author?.name ?? "Unknown",
     handle: pv.author?.username ?? pv.author?.id?.slice(0, 6) ?? "",
@@ -121,10 +173,22 @@ export default function RealPost({
         </div>
       )}
       <div className="flex gap-3 relative">
-        <Avatar persona={persona} />
+        {isAuthorPro ? (
+          <div className="relative flex items-center justify-center">
+            <div className="absolute -inset-0.5 rounded-full p-[2px] bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 rounded-full animate-[spin_3s_linear_infinite] mask-[radial-gradient(transparent_60%,#000_65%)] -moz-mask-[radial-gradient(transparent_60%,#000_65%)] -webkit-mask-[radial-gradient(transparent_60%,#000_65%)]" />
+            <Avatar persona={persona} />
+          </div>
+        ) : (
+          <Avatar persona={persona} />
+        )}
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-1.5 mb-0.5">
             <span className="font-semibold text-white truncate">{persona.name}</span>
+            {isAuthorPro && (
+              <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 text-black text-[10px] font-bold shrink-0">
+                PRO
+              </span>
+            )}
             {persona.verified && (
               <svg className="h-3 w-3 fill-white shrink-0" viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm0 2l4.25 6h-13.5l4.25-6zm2.95 14.375l-2.75-6.5-2.75 6.5z" /></svg>
             )}
@@ -165,7 +229,59 @@ export default function RealPost({
             })}
           </p>
 
-          {/* Media: video player or image carousel. Double-tap to like. */}
+          {/* AI Copilot chips — 2 free/day, then Pro paywall */}
+          {!isPro && aiUsesToday >= 2 && (
+            <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
+              <div className="flex items-start gap-3">
+                <div className="flex-shrink-0 text-2xl">💎</div>
+                <div>
+                  <div className="text-xs font-bold text-white mb-1">Teklrn AI Pro</div>
+                  <div className="text-xs text-gray-400 mb-2">
+                    You&apos;ve used your 2 free AI actions today. Upgrade to Pro for unlimited Summarize &amp; Draft Reply.
+                  </div>
+                  <button
+                    onClick={openCheckout}
+                    className="w-full rounded-full bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 text-black text-xs font-bold py-1.5 hover:opacity-90 transition-opacity"
+                  >
+                    Upgrade to Pro — $10/mo
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          {!isPro && aiUsesToday < 2 && (
+            <div className="mt-2 flex gap-2">
+              <button
+                onClick={onAiChip}
+                className="flex-1 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+              >
+                <span>✨</span> Summarize
+              </button>
+              <button
+                onClick={onAiChip}
+                className="flex-1 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+              >
+                <span>💬</span> Draft Reply
+              </button>
+              <span className="text-xs text-gray-600">{aiUsesToday}/2 free today</span>
+            </div>
+          )}
+          {isPro && (
+            <div className="mt-2 flex gap-2">
+              <button
+                onClick={onAiChip}
+                className="flex-1 flex items-center gap-1.5 rounded-full bg-brand-blue px-3 py-1.5 text-xs text-white font-semibold hover:bg-brand-blueDark transition-colors"
+              >
+                <span>✨</span> Summarize
+              </button>
+              <button
+                onClick={onAiChip}
+                className="flex-1 flex items-center gap-1.5 rounded-full bg-brand-blue px-3 py-1.5 text-xs text-white font-semibold hover:bg-brand-blueDark transition-colors"
+              >
+                <span>💬</span> Draft Reply
+              </button>
+            </div>
+          )}
           <div
             className="relative"
             onDoubleClick={triggerLikeBurst}
@@ -271,31 +387,84 @@ export default function RealPost({
                 <div className="text-2xl font-bold text-brand-blue">{(pv.likeCount || 0) * 3 + (pv.repostCount || 0) * 5 + (pv.commentCount || 0) * 8}</div>
                 <div className="text-xs text-gray-400 mt-1">Total Impressions</div>
               </div>
-              <div className="relative">
-                <div className="space-y-2 blur-sm select-none pointer-events-none">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-400">Audience Demographics</span>
-                    <span className="text-white font-medium">68% Developers, 22% Designers</span>
+              {isPro ? (
+                <>
+                  <div className="rounded-xl bg-white/5 border border-white/10 p-4">
+                    <div className="flex justify-between text-xs text-gray-400 mb-2">
+                      <span>Audience Breakdown</span>
+                      <span>Developers · Designers · PMs</span>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-16 text-xs">Developers</span>
+                        <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
+                          <div className="h-full bg-brand-blue rounded-full" style={{ width: "68%" }} />
+                        </div>
+                        <span className="w-12 text-right text-xs">68%</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-16 text-xs">Designers</span>
+                        <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
+                          <div className="h-full bg-cyan-400 rounded-full" style={{ width: "22%" }} />
+                        </div>
+                        <span className="w-12 text-right text-xs">22%</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-16 text-xs">PMs</span>
+                        <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
+                          <div className="h-full bg-amber-400 rounded-full" style={{ width: "10%" }} />
+                        </div>
+                        <span className="w-12 text-right text-xs">10%</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-400">Link Clicks</span>
-                    <span className="text-white font-medium">142 clicks</span>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="rounded-xl bg-white/5 border border-white/10 p-4">
+                      <div className="text-2xl font-bold text-cyan-400">142</div>
+                      <div className="text-xs text-gray-400 mt-1">Link Clicks</div>
+                    </div>
+                    <div className="rounded-xl bg-white/5 border border-white/10 p-4">
+                      <div className="text-2xl font-bold text-amber-400">8.7</div>
+                      <div className="text-xs text-gray-400 mt-1">Virality Score /10</div>
+                    </div>
                   </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-400">Virality Score</span>
-                    <span className="text-white font-medium">8.7 / 10</span>
+                </>
+              ) : (
+                <div className="relative">
+                  <div className="blur-sm select-none pointer-events-none">
+                    <div className="flex justify-between text-sm text-gray-500">
+                      <span>Audience Demographics</span>
+                      <span className="text-white font-medium">██████ Locked</span>
+                    </div>
+                    <div className="flex justify-between text-sm text-gray-500 mt-2">
+                      <span>Link CTR</span>
+                      <span className="text-white font-medium">██% Locked</span>
+                    </div>
+                    <div className="flex justify-between text-sm text-gray-500 mt-2">
+                      <span>Virality Score</span>
+                      <span className="text-white font-medium">█.█ /10 Locked</span>
+                    </div>
+                  </div>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-900/70 backdrop-blur-sm rounded-xl">
+                    <div className="text-3xl mb-2">🔒</div>
+                    <p className="text-sm font-semibold text-white text-center px-4 mb-2">
+                      Unlock Full Post Analytics
+                    </p>
+                    <p className="text-xs text-gray-400 text-center px-4 mb-4">
+                      Upgrade to Teklrn Social Pro — $10/mo
+                    </p>
+                    <div className="flex items-center justify-center gap-2 mb-4">
+                      <span className="text-xs text-gray-400">Annual — $96/yr (Save 20%)</span>
+                    </div>
+                    <button
+                      onClick={openCheckout}
+                      className="w-full rounded-full bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 text-black font-bold text-sm py-2.5 hover:opacity-90 transition-opacity shadow-[0_0_20px_rgba(251,191,36,0.4)]"
+                    >
+                      Unlock Pro Analytics
+                    </button>
                   </div>
                 </div>
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-900/60 backdrop-blur-sm rounded-xl">
-                  <div className="text-2xl mb-2">🔒</div>
-                  <p className="text-sm text-gray-300 text-center px-4">
-                    Unlock Full Post Analytics with Teklrn Social Pro — $10/mo
-                  </p>
-                  <button className="mt-3 px-4 py-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-black font-semibold text-sm hover:opacity-90 transition-opacity">
-                    Upgrade to Pro
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </div>
