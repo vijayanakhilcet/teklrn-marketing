@@ -1356,6 +1356,30 @@ export default function RealFeed() {
             for the header inside (creates its own scroll container). */}
         <main className="border border-white/10 rounded-2xl bg-[#0b0b0d]">
 <div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl social-sticky">
+            {/* Trending Ticker Bar — Cycle 23 */}
+            {trending.length > 0 && (
+              <div className="mb-2 -mx-4 px-2 py-1.5 bg-gradient-to-r from-amber-500/10 via-brand-blue/10 to-pink-500/10 border-b border-white/5 overflow-hidden">
+                <div className="flex items-center gap-2 text-[10px] text-gray-400 mb-1">
+                  <span className="font-bold text-amber-400">🔥 Trending Now</span>
+                </div>
+                <div className="overflow-hidden">
+                  <div className="flex gap-4 animate-[marquee_20s_linear_infinite] whitespace-nowrap">
+                    {trending.map((p, i) => (
+                      <button
+                        key={p.id}
+                        onClick={() => jumpToPost(p.id)}
+                        className="flex items-center gap-1.5 text-xs text-gray-300 hover:text-white transition-colors shrink-0"
+                      >
+                        <span className="text-amber-400 font-bold">#{i + 1}</span>
+                        <span className="truncate max-w-[200px]">{p.topic}</span>
+                        <span className="text-gray-600">·</span>
+                        <span className="text-gray-500">{p.likeCount} likes</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
             <div>
               <h1 className="text-white font-bold text-lg leading-tight">Home</h1>
               <p className="text-gray-500 text-xs">Real people, real discussions</p>

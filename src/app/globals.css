@@ -83,6 +83,11 @@ body.nav-hidden .social-sticky-top { top: 0 !important; }
   display: inline-block;
 }
 
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
 @media (prefers-color-scheme: dark) {
   html {
     color-scheme: dark;
