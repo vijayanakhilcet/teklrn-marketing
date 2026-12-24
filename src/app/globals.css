@@ -88,3 +88,24 @@ body.nav-hidden .social-sticky-top { top: 0 !important; }
     color-scheme: dark;
   }
 }
+
+/* Cycle 21 — Mobile thumb-zone: guarantee >= 44px tap targets on phones */
+@media (max-width: 767px) {
+  main button, main [role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  /* Bottom nav stays thumb-friendly without forcing giant blocks */
+  nav.fixed button {
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  /* Floating AI chat clears bottom bar on phones */
+  .fixed.bottom-24 {
+    bottom: 24px !important;
+  }
+}
