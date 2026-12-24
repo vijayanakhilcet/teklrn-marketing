@@ -284,7 +284,7 @@ export default function RealFeed() {
   }, []);
 
   // ---- Mobile detection + PWA install prompt (Cycle 9) ----
-  const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 768 : false);
+  const [isMobile, setIsMobile] = useState(false);
   const [showPwaBanner, setShowPwaBanner] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<{ id: string; icon: string; text: string; time: string }[]>(() => {
@@ -1090,6 +1090,16 @@ export default function RealFeed() {
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Cycle 52: mobile breakpoint via effect (avoids hydration mismatch).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
   }, []);
 
   // Cycle 46: Command palette keyboard triggers (Cmd/Ctrl+K, /, Esc).
