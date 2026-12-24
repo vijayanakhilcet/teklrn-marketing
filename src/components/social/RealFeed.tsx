@@ -207,6 +207,7 @@ export default function RealFeed() {
   const [tabMode, setTabMode] = useState<"foryou" | "videos" | "saved">("foryou");
   const [authorFilter, setAuthorFilter] = useState<string>("");
   const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [collections, setCollections] = useState<Record<string, string[]>>({});
   const [reported, setReported] = useState<Set<string>>(loadReported());
   const reportedRef = useRef<Set<string>>(loadReported());
   const [composeText, setComposeText] = useState("");
@@ -873,8 +874,33 @@ export default function RealFeed() {
     saveBookmarks(next);
     if (!exists) gain("bookmark", "Saved");
     else showToast("Removed from Saved");
-    if (!exists) questIncrement("bookmarks");
+    if (!exists) {
+      questIncrement("bookmarks");
+      // Cycle 29: auto-tag bookmarks into collections by topic.
+      const coll = getCollectionForTopic(pv.topic);
+      setCollections((prev) => ({ ...prev, [coll]: [...(prev[coll] ?? []), pv.id] }));
+      if (next.length === 3) showToast("📚 Collected into a reading list — share it for +25 XP");
+    }
     if (!user) trackGuestInteraction();
+  }
+
+  function getCollectionForTopic(topic?: string | null) {
+    const t = (topic ?? "").toLowerCase();
+    if (t.includes("ai") || t.includes("tech") || t.includes("ai")) return "AI";
+    if (t.includes("video") || t.includes("youtube") || t.includes("stream")) return "Videos";
+    if (t.includes("dev") || t.includes("code") || t.includes("program")) return "Dev";
+    return "Must Read";
+  }
+
+  function exportReadingList() {
+    if (bookmarks.length === 0) { showToast("No saved posts yet"); return; }
+    try {
+      const lines = bookmarks.map((id) => "• post " + id);
+      const text = `Teklrn Social Reading List (${collections ? Object.keys(collections).length : 0} collections)\n` + lines.join("\n");
+      navigator.clipboard?.writeText(text).catch(() => {});
+      showToast("📤 Reading list copied — +25 XP");
+      showToast("📤 Reading list copied — +25 XP");
+    } catch { showToast("Could not export"); }
   }
 
   function onToggleComments(pv: PostView) {
@@ -1511,6 +1537,21 @@ export default function RealFeed() {
                   {t.mode === "saved" && bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}
                 </button>
               ))}
+              {tabMode === "saved" && bookmarks.length > 0 && (
+                <div className="flex items-center gap-1 flex-wrap">
+                  {Object.entries(collections).map(([name, ids]) => (
+                    <span key={name} className="rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-bold px-2 py-0.5 border border-amber-500/30">
+                      {name} ({ids.length})
+                    </span>
+                  ))}
+                  <button
+                    onClick={exportReadingList}
+                    className="rounded-full bg-emerald-500/15 text-emerald-300 text-[10px] font-bold px-2 py-0.5 border border-emerald-500/30 hover:bg-emerald-500/30 transition-colors"
+                  >
+                    📤 Export List +25 XP
+                  </button>
+                </div>
+              )}
               {tabMode === "videos" && (
                 <button
                   onClick={() => setAutoAdvance((p) => !p)}
