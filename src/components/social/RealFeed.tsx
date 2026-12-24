@@ -1371,7 +1371,7 @@ export default function RealFeed() {
               </div>
             )}
             {/* 2026 Tech & AI Wrapped card — Cycle 25 */}
-            <div className="px-4 py-3 border-b border-white/10 bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-pink-500/10">
+            <div className="px-4 py-2 border-b border-white/10 bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-pink-500/10">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-indigo-300">✨ 2026 Tech & AI Wrapped</div>
@@ -1385,7 +1385,7 @@ export default function RealFeed() {
                 </button>
               </div>
             </div>
-<div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl social-sticky">
+<div className="px-4 py-2 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl social-sticky">
             {/* Trending Ticker Bar — Cycle 23 */}
             {trending.length > 0 && (
               <div className="mb-2 -mx-4 px-2 py-1.5 bg-gradient-to-r from-amber-500/10 via-brand-blue/10 to-pink-500/10 border-b border-white/5 overflow-hidden">
