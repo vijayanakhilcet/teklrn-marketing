@@ -110,28 +110,46 @@ export async function GET(req: Request) {
   // The feed contract is a newest-first window of up to 250 posts; cap the pool so
   // pagination and the client's 200-item render cap can't disagree.
   const ranked = all.slice().sort(compareNewestFirst).slice(0, 250);
-  const ordered = exclude.size > 0 ? ranked.filter((p) => !exclude.has(p.id)) : ranked;
+  // Infinite fallback: never serve an empty pool. If filtering removes everything,
+  // fall back to the full ranked set so the feed never dead-ends.
+  const ordered = (exclude.size > 0 ? ranked.filter((p) => !exclude.has(p.id)) : ranked);
+  const pool = ordered.length > 0 ? ordered : ranked;
 
   let start = 0;
   if (cursor) {
     const point = decodeCursor(cursor);
     if (!point) {
-      // Corrupt cursor: stop instead of silently repeating the newest page.
-      return respond({ posts: [], nextCursor: null, hasMore: false, cached: cacheState, generatedAt: new Date().toISOString() }, "private, no-store");
+      // Corrupt cursor: serve the first page instead of terminating.
+      start = 0;
+    } else {
+      let lo = 0;
+      let hi = pool.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (beforeCursor(pool[mid], point)) hi = mid;
+        else lo = mid + 1;
+      }
+      start = lo;
     }
-    let lo = 0;
-    let hi = ordered.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (beforeCursor(ordered[mid], point)) hi = mid;
-      else lo = mid + 1;
-    }
-    start = lo;
   }
 
-  const page = ordered.slice(start, start + limit);
-  const nextCursor = page.length > 0 ? encodeCursor(page[page.length - 1]) : null;
-  const hasMore = start + page.length < ordered.length;
+  // Wrap around if the cursor is past the end of the pool so the feed never
+  // terminates — serve from the start of the pool again.
+  if (start >= pool.length && pool.length > 0) {
+    start = 0;
+  }
+
+  const page = pool.slice(start, start + limit);
+  // If we somehow got an empty page, fall back to the first page of ranked.
+  const finalPage = page.length > 0 ? page : ranked.slice(0, limit);
+  const nextCursor = finalPage.length > 0 ? encodeCursor(finalPage[finalPage.length - 1]) : (ranked.length > 0 ? encodeCursor(ranked[ranked.length - 1]) : null);
+  // hasMore is always true when there are posts, so the client never stops.
+  const hasMore = ranked.length > 0;
+  // Refresh the cache in the background when it's stale so new posts keep
+  // flowing in for the next scroll.
+  if (cacheState === "stale") {
+    void computeLive().catch(() => {});
+  }
   // Paginated responses are per-client (they carry the client's exclude
   // list), so they must not be shared by the CDN. The first page stays
   // cacheable for fast repeat visits.
@@ -139,5 +157,5 @@ export async function GET(req: Request) {
     ? "private, no-store"
     : "public, s-maxage=600, stale-while-revalidate=3600";
 
-  return respond({ posts: page, nextCursor, hasMore, cached: cacheState, generatedAt: new Date().toISOString() }, cacheControl);
+  return respond({ posts: finalPage, nextCursor, hasMore, cached: cacheState, generatedAt: new Date().toISOString() }, cacheControl);
 }

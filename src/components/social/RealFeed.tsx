@@ -993,10 +993,10 @@ export default function RealFeed() {
       const page = await fetchFeedPage(hasMore && pageCursor ? pageCursor : undefined, excluded);
       const add = page.posts.filter((p) => !feedStateRef.current.some((prev) => prev.id === p.id));
 
-      // Pool exhausted: loop back to evergreen page 1 (full replacement) so
-      // the scroll never hits a hard wall. The user re-sees the newest
-      // evergreen posts and can keep scrolling indefinitely.
-      if (add.length === 0 && !page.hasMore && !exhaustedRef.current) {
+      // Pool exhausted or no new posts: loop back to evergreen page 1 (full
+      // replacement) so the scroll never hits a hard wall. The user re-sees
+      // the newest evergreen posts and can keep scrolling indefinitely.
+      if (add.length === 0 && !exhaustedRef.current) {
         exhaustedRef.current = true;
         const loopPage = await fetchFeedPage(undefined, []);
         if (loopPage.posts.length > 0) {
@@ -1123,7 +1123,7 @@ export default function RealFeed() {
           }
         });
       },
-      { rootMargin: "0px 0px 600px 0px" },
+      { rootMargin: "0px 0px 800px 0px" },
     );
     observer.observe(bottom);
     observer.observe(top);
