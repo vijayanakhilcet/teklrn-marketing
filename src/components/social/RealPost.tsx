@@ -446,7 +446,7 @@ export default function RealPost({
                 onClick={() => { setMoreDrawerOpen(true); }}
                 className="rounded-full px-2.5 py-1 hover:bg-white/5 transition-colors"
               >
-                <span className="text-sm">•••</span>
+                <span className="text-xs">•••</span>
               </button>
             </div>
           </div>
