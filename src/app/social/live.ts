@@ -1007,7 +1007,7 @@ async function toPost(item: Item): Promise<PostView> {
     id: `live-${hash(item.link)}`,
     author: toProfile(persona),
     topic: item.topic,
-    img: images[0],
+    img: images[0] ?? "",
     media: images,
     body,
     created: new Date(item.date).toISOString(),
