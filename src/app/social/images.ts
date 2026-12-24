@@ -189,8 +189,8 @@ async function fetchPexelsImages(query: string, perPage = 3): Promise<string[]> 
   }
 }
 
-// Pixabay API (requires NEXT_PUBLIC_PIXABAY_API_KEY env var).
-async function fetchPixabayImages(query: string, perPage = 3): Promise<string[]> {
+// Pixabay API (requires PIXABAY_API_KEY env var).
+export async function fetchPixabayImages(query: string, perPage = 3): Promise<string[]> {
   const key = process.env.PIXABAY_API_KEY || process.env.NEXT_PUBLIC_PIXABAY_API_KEY;
   if (!key) return [];
   try {
