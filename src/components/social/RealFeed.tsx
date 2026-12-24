@@ -296,6 +296,7 @@ export default function RealFeed() {
       return [];
     }
   });
+  const [notifUnread, setNotifUnread] = useState(0);
 
   // Catch Me Up digest (Cycle 19)
   const [showCatchMeUp, setShowCatchMeUp] = useState(false);
@@ -310,6 +311,7 @@ export default function RealFeed() {
   });
 
   function pushNotification(icon: string, text: string) {
+    setNotifUnread((n) => n + 1);
     setNotifications((prev) => {
       const next = [{ id: `${Date.now()}`, icon, text, time: "just now" }, ...prev].slice(0, 10);
       try {
@@ -1101,6 +1103,14 @@ export default function RealFeed() {
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
   }, []);
+
+  // Cycle 53: open notification drawer clears unread badge.
+  useEffect(() => {
+    if (showNotifications && notifUnread > 0) {
+      setNotifUnread(0);
+      try { localStorage.setItem("teklrn-notif-unread", "0"); } catch {}
+    }
+  }, [showNotifications]);
 
   // Cycle 46: Command palette keyboard triggers (Cmd/Ctrl+K, /, Esc).
   useEffect(() => {
@@ -2004,6 +2014,55 @@ export default function RealFeed() {
         </main>
         <ScrollTop />
 
+        {/* Cycle 53 — Mobile notification trigger (slim, top-right) */}
+        {isMobile && (
+          <button
+            onClick={() => setShowNotifications((p) => !p)}
+            className="fixed top-16 right-3 z-[9000] h-10 w-10 rounded-full bg-[#0b0b0d]/90 border border-white/15 backdrop-blur flex items-center justify-center text-sm shadow-xl"
+            aria-label="Notifications"
+          >
+            🔔
+            {notifUnread > 0 && (
+              <span className="absolute -top-1 -right-1 h-4 min-w-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
+                {notifUnread > 9 ? "9+" : notifUnread}
+              </span>
+            )}
+          </button>
+        )}
+
+        {/* Cycle 53 — Notification drawer modal (mobile) */}
+        {isMobile && showNotifications && (
+          <div className="fixed inset-0 z-[10004] bg-black/70 flex flex-col" onClick={() => setShowNotifications(false)}>
+            <div className="absolute inset-0 bg-black/70" />
+            <div className="relative mt-16 mx-3 mb-3 rounded-2xl bg-[#0b0b0d] border border-white/10 shadow-2xl flex flex-col max-h-[calc(100vh-120px)] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+              <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between">
+                <span className="text-white font-bold text-sm">Notifications</span>
+                <div className="flex items-center gap-2">
+                  {notifications.length > 0 && (
+                    <button onClick={() => { setNotifications([]); setNotifUnread(0); }} className="text-[10px] text-gray-400 hover:text-white">Clear</button>
+                  )}
+                  <button onClick={() => setShowNotifications(false)} className="p-1 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white">✕</button>
+                </div>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                {notifications.length === 0 ? (
+                  <p className="px-3 py-6 text-xs text-gray-500 text-center">No notifications yet.</p>
+                ) : (
+                  notifications.map((n) => (
+                    <div key={n.id} className="flex items-start gap-2 px-3 py-2.5 border-b border-white/5 last:border-0">
+                      <span className="text-sm">{n.icon}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-gray-200">{n.text}</p>
+                        <p className="text-[10px] text-gray-500">{n.time}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Right sidebar */}
         <aside className="hidden lg:block">
           <div className="sticky top-24 space-y-4 social-sticky">
@@ -2024,9 +2083,9 @@ export default function RealFeed() {
                 >
                   <span className="text-sm">🔔</span>
                   <span className="flex-1 text-left">Notifications</span>
-                  {notifications.length > 0 && (
+                  {notifUnread > 0 && (
                     <span className="flex items-center justify-center min-w-5 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold">
-                      {notifications.length}
+                      {notifUnread > 9 ? "9+" : notifUnread}
                     </span>
                   )}
                 </button>
