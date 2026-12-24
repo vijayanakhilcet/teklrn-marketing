@@ -123,7 +123,7 @@ export default function ChatBox() {
       {/* Floating chat icon (icon-only, bottom-right) */}
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-[9998] flex items-center justify-center w-14 h-14 rounded-full bg-white text-gray-700 shadow-[0_2px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.18)] hover:bg-gray-50 transition-all cursor-pointer border border-gray-200"
+        className="fixed bottom-24 md:bottom-6 right-6 z-[9998] flex items-center justify-center w-14 h-14 rounded-full bg-white text-gray-700 shadow-[0_2px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.18)] hover:bg-gray-50 transition-all cursor-pointer border border-gray-200"
         aria-label="Open chat"
         title="Chat with AI"
       >
