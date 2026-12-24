@@ -193,6 +193,7 @@ export default function RealFeed() {
   const pro = usePro();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [me, setMe] = useState<Profile | null>(null);
+  const [hasSeenProNudge, setHasSeenProNudge] = useState(false);
   const [interests, setInterests] = useState<string[]>(loadInterests);
   const [activeKey, setActiveKey] = useState<string>(cacheKeyFor(loadInterests()));
   const [hashtagFilter, setHashtagFilter] = useState<string>("");
@@ -984,6 +985,15 @@ export default function RealFeed() {
       }
     } catch {}
   }, [isMobile, levelInfo.level, showPwaBanner]);
+
+  // Cycle 27: Milestone trigger — nudge Pro at Level 2 or Daily Quests completion.
+  useEffect(() => {
+    if (levelInfo.level >= 2 && !hasSeenProNudge) {
+      try { localStorage.setItem("teklrn-pro-nudged", "1"); } catch {}
+      setHasSeenProNudge(true);
+      showToast("🚀 You hit Level 2! Unlock unlimited AI Copilot + analytics with Pro — 20% off annual.");
+    }
+  }, [levelInfo.level]);
 
   // Leaderboard: seeded curators plus the current user, ranked by XP.
   const seedCurators = [
@@ -1970,16 +1980,20 @@ export default function RealFeed() {
                 <li>· Unlimited AI Copilot</li>
               </ul>
               <div className="mt-3 rounded-xl bg-white/5 border border-white/10 p-3">
-                <div className="text-[10px] text-amber-400 font-bold mb-1">⭐ Trusted by 12,400+ creators</div>
-                <div className="flex text-[10px] text-yellow-400 mb-1">★★★★★</div>
-                <div className="text-[10px] text-gray-400">
-                  Join Teklrn Social Pro today and get unlimited AI actions, locked analytics, and the Streak Freeze perk.
+                <div className="text-[10px] text-gray-400 font-bold mb-1">💰 Plan Calculator — Cycle 27</div>
+                <div className="flex items-center justify-between text-[11px] text-gray-300">
+                  <span>Monthly: <span className="text-white font-bold">$10/mo</span></span>
+                  <span>Annual: <span className="text-emerald-400 font-bold">$96/yr</span></span>
+                </div>
+                <div className="flex items-center justify-between mt-1 text-[11px] text-gray-300">
+                  <span>Save <span className="text-amber-400 font-bold">$24/yr</span> (20%)</span>
+                  <button onClick={() => showToast("20% off annual! $96/yr")} className="text-[10px] text-brand-blue font-bold hover:text-brand-blue/70">Pick annual →</button>
                 </div>
               </div>
               <a href="/billing?plan=pro" className="mt-3 block text-center rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-sm font-bold py-2 hover:opacity-90 transition-opacity shadow-[0_0_15px_rgba(251,191,36,0.4)]">
                 Upgrade Pro — $10/mo
               </a>
-              <p className="text-center text-[10px] text-gray-500 mt-1">Annual: $96/yr (save 20%)</p>
+              <p className="text-center text-[10px] text-gray-500 mt-1">Annual: $96/yr (save 20%) · 7-day free trial</p>
             </div>
 
             {/* Leaderboard — Cycle 6 */}
