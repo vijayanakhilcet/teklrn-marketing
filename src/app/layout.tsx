@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PwaRegister from "@/components/PwaRegister";
+import AppInstallPrompt from "@/components/AppInstallPrompt";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -107,6 +108,7 @@ export default function RootLayout({
         <main>{children}</main>
         <Footer />
         <PwaRegister />
+        <AppInstallPrompt />
       </body>
     </html>
   );
