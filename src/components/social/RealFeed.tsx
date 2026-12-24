@@ -251,6 +251,7 @@ export default function RealFeed() {
     onBookmark: (pv: PostView) => void;
     onToggleComments: (pv: PostView) => void;
   }>({ onLike: () => {}, onBookmark: () => {}, onToggleComments: () => {} });
+  const prevUserRef = useRef<AuthUser | null>(null);
   useEffect(() => {
     feedStateRef.current = feed;
   }, [feed]);
@@ -271,6 +272,17 @@ export default function RealFeed() {
     setXpToast({ id: Date.now(), text });
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setXpToast(null), 2400);
+  }
+
+  function transferGuestXP() {
+    try {
+      const interactions = parseInt(localStorage.getItem("teklrn-guest-interactions") || "0", 10);
+      if (interactions > 0) {
+        gain("post", "Account created");
+        localStorage.removeItem("teklrn-guest-interactions");
+        showToast(`🎉 Guest progress transferred!`);
+      }
+    } catch {}
   }
 
   function hidePost(postId: string) {
@@ -470,6 +482,17 @@ export default function RealFeed() {
       window.removeEventListener("teklrn:auth-changed", handleAuthChanged);
     };
   }, []);
+
+  // Transfer guest XP when a guest signs up (user transitions null -> authenticated).
+  useEffect(() => {
+    const wasGuest = prevUserRef.current === null;
+    if (!user || !wasGuest) {
+      prevUserRef.current = user;
+      return;
+    }
+    transferGuestXP();
+    prevUserRef.current = user;
+  }, [user]);
 
   // Load profile + follows
   useEffect(() => {
