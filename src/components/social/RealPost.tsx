@@ -98,7 +98,7 @@ export default function RealPost({
   const [showTipModal, setShowTipModal] = useState(false);
 
   // Creator Profile Hover Card — Cycle 22
-  const [hoverAuthor, setHoverAuthor] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [hoverAuthor, setHoverAuthor] = useState<{ id: string; x: number; y: number; name: string; handle: string; isPro: boolean; topics: string | null } | null>(null);
 
   function triggerLikeBurst() {
     const now = Date.now();
@@ -225,7 +225,7 @@ export default function RealPost({
       )}
       <div
         className="flex gap-3 relative"
-        onMouseEnter={(e) => setHoverAuthor({ id: pv.author?.id ?? "", x: e.clientX, y: e.clientY })}
+        onMouseEnter={(e) => setHoverAuthor({ id: pv.author?.id ?? "", x: e.clientX, y: e.clientY, name: persona.name, handle: persona.handle, isPro: isAuthorPro, topics: pv.topic ?? null })}
         onMouseLeave={() => setHoverAuthor(null)}
       >
         {isAuthorPro ? (
@@ -648,32 +648,33 @@ export default function RealPost({
           )}
           {hoverAuthor && (
             <div
-              className="fixed z-[10001] pointer-events-none rounded-xl bg-gray-900 border border-white/10 p-3 shadow-2xl text-white min-w-[200px]"
+              className="fixed z-[10001] rounded-xl bg-gray-900 border border-white/10 p-3 shadow-2xl text-white min-w-[220px]"
               style={{ left: hoverAuthor.x + 16, top: hoverAuthor.y - 10 }}
             >
               <div className="flex items-center gap-2 mb-2">
                 <div className="h-8 w-8 rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 flex items-center justify-center text-xs font-bold overflow-hidden border border-white/20">
-                  {hoverAuthor.id.slice(0, 2).toUpperCase()}
+                  {hoverAuthor.name.slice(0, 2).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold text-white truncate">Creator</div>
-                  <div className="text-[10px] text-gray-400 truncate">@{hoverAuthor.id.slice(0, 6)}</div>
+                  <div className="text-sm font-bold text-white truncate">{hoverAuthor.name}</div>
+                  <div className="text-[10px] text-gray-400 truncate">@{hoverAuthor.handle}</div>
                 </div>
+                {hoverAuthor.isPro && (
+                  <span className="rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-[9px] font-bold px-1.5 py-0.5 shrink-0">PRO</span>
+                )}
               </div>
-                <div className="space-y-2">
-                <div className="flex justify-between text-[10px] text-gray-500">
-                  <span>Level</span> <span className="text-white font-bold">3</span>
+              {hoverAuthor.topics && (
+                <div className="flex flex-wrap gap-1 mb-2">
+                  <span className="rounded-full bg-brand-blue/15 text-brand-blue text-[9px] font-bold px-1.5 py-0.5">#{hoverAuthor.topics.slice(0, 12)}</span>
                 </div>
-                <div className="flex justify-between text-[10px] text-gray-500">
-                  <span>Posts</span> <span className="text-white font-bold">24</span>
-                </div>
-                <button
-                  onClick={(e) => { e.stopPropagation(); }}
-                  className="w-full rounded-full border border-white/15 bg-white/5 px-2 py-1 text-xs text-gray-200 font-semibold hover:bg-white/10 hover:text-white transition-colors"
-                >
-                  Follow
-                </button>
-              </div>
+              )}
+              <div className="text-[10px] text-gray-500 mb-2">Level 3 · Posts 24 · Follows 89</div>
+              <button
+                onClick={(e) => { e.stopPropagation(); onFollow(); }}
+                className="w-full rounded-full border border-brand-blue/40 bg-brand-blue/10 px-2 py-1 text-xs text-brand-blue font-semibold hover:bg-brand-blue/20 transition-colors"
+              >
+                Follow · +10 XP
+              </button>
             </div>
           )}
     </article>
