@@ -6,7 +6,6 @@ import AdSlot from "@/components/social/AdSlot";
 import Avatar from "@/components/social/Avatar";
 import AuthModal from "@/components/social/AuthModal";
 import RealPost from "@/components/social/RealPost";
-import HookPost from "@/components/social/HookPost";
 import SkeletonPost from "@/components/social/SkeletonPost";
 import SponsorSlot from "@/components/social/SponsorSlot";
 import { usePro } from "@/components/social/use-pro";
@@ -1999,7 +1998,6 @@ export default function RealFeed() {
               >
                 <div ref={topSentinelRef} className="h-4" />
                 <VideoProvider>
-                  <HookPost />
                   {pacedFeed.map((pv, i) => {
                     return (
                       <div
