@@ -35,6 +35,13 @@ type AuthUser = { id: string; email?: string; user_metadata?: { name?: string } 
 const CACHE_PREFIX = "teklrn-social-cache-v3-";
 const DEFAULT_KEY = "__default__";
 
+function dayKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function cacheKeyFor(interests: string[]): string {
   return interests.length === 0 ? DEFAULT_KEY : interests.slice().sort().join(",");
 }
@@ -218,6 +225,55 @@ export default function RealFeed() {
   const [scrollPct, setScrollPct] = useState(0);
   const [scrollOffset, setScrollOffset] = useState(0);
   const [autoAdvance, setAutoAdvance] = useState(false);
+  const [streakSecondsLeft, setStreakSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    const tick = () => {
+      const now = Date.now();
+      const tomorrow = new Date(now);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      tomorrow.setHours(0, 0, 0, 0);
+      setStreakSecondsLeft(Math.max(0, Math.floor((tomorrow.getTime() - now) / 1000)));
+    };
+    tick();
+    const t = setInterval(tick, 60000);
+    return () => clearInterval(t);
+  }, []);
+
+  // ---- Daily Quests (Cycle 8) ----
+  const QUEST_TARGETS = { reads: 5, watches: 2, bookmarks: 1 };
+  const [quests, setQuests] = useState(() => {
+    if (typeof window === "undefined") return { reads: 0, watches: 0, bookmarks: 0, done: false };
+    try {
+      const key = `teklrn-q-${dayKey(new Date())}`;
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const p = JSON.parse(raw);
+        return { reads: p.reads || 0, watches: p.watches || 0, bookmarks: p.bookmarks || 0, done: p.done || false };
+      }
+    } catch {}
+    return { reads: 0, watches: 0, bookmarks: 0, done: false };
+  });
+  const questsRef = useRef(quests);
+  useEffect(() => { questsRef.current = quests; }, [quests]);
+
+  function questIncrement(type: keyof typeof QUEST_TARGETS) {
+    if (quests.done) return;
+    const next = { ...quests, [type]: Math.min(quests[type] + 1, QUEST_TARGETS[type]) };
+    const allDone = Object.entries(QUEST_TARGETS).every(([k, t]) => next[k as keyof typeof QUEST_TARGETS] >= t);
+    next.done = allDone;
+    setQuests(next);
+    try {
+      localStorage.setItem(`teklrn-q-${dayKey(new Date())}`, JSON.stringify(next));
+    } catch {}
+    if (allDone) {
+      const res = gain("post", "Daily Quests");
+      showToast(`🎉 Daily Quests complete! +${res.gained} XP`);
+      try {
+        localStorage.setItem("teklrn-q-chest", "1");
+      } catch {}
+    }
+  }
 
   // ---- Referral engine (Cycle 6) ----
   const [inviteCount, setInviteCount] = useState(() => {
@@ -735,6 +791,7 @@ export default function RealFeed() {
     saveBookmarks(next);
     if (!exists) gain("bookmark", "Saved");
     else showToast("Removed from Saved");
+    if (!exists) questIncrement("bookmarks");
     if (!user) trackGuestInteraction();
   }
 
@@ -975,8 +1032,10 @@ export default function RealFeed() {
           seenPostIdsRef.current.add(id);
           if (el.getAttribute("data-has-video") === "1") {
             gainRef.current("watch");
+            questIncrement("watches");
           } else {
             gainRef.current("read");
+            questIncrement("reads");
           }
         });
       },
@@ -1578,9 +1637,13 @@ export default function RealFeed() {
             <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
               <div className="flex items-center justify-between">
                 <span className="text-white font-bold text-base">
-                  <span className="flame-pulse">🔥</span> {engagement.streak}-day streak
+                  <span className="flame-pulse">🔥</span> {engagement.streak}-day streak{" "}
+                  <span className="text-[10px] text-gray-500 ml-1">⏳ {Math.floor(streakSecondsLeft / 3600)}h {Math.floor((streakSecondsLeft % 3600) / 60)}m left</span>
                 </span>
                 <span className="text-gray-500 text-xs">Best {engagement.longestStreak}</span>
+                {pro && (
+                  <span className="text-[10px] font-bold bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black rounded-full px-1.5 py-px">Streak Freeze</span>
+                )}
               </div>
               <div className="mt-3 flex items-center justify-between text-xs">
                 <span className="font-bold text-white">
@@ -1615,6 +1678,58 @@ export default function RealFeed() {
                 >
                   Sign up to keep your streak
                 </button>
+              )}
+            </div>
+
+            {/* Daily Quests — Cycle 8 */}
+            <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-white font-bold text-base">🎯 Daily Quests</span>
+                {quests.done && (
+                  <span className="text-[10px] font-bold bg-green-500/20 text-green-400 rounded-full px-2 py-0.5">Complete</span>
+                )}
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-gray-300">
+                  <span>Read {quests.reads}/{QUEST_TARGETS.reads} posts</span>
+                  <span className={quests.reads >= QUEST_TARGETS.reads ? "text-green-400 font-bold" : "text-gray-500"}>
+                    {quests.reads >= QUEST_TARGETS.reads ? "✓" : "+25 XP"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-gray-300">
+                  <span>Watch {quests.watches}/{QUEST_TARGETS.watches} videos</span>
+                  <span className={quests.watches >= QUEST_TARGETS.watches ? "text-green-400 font-bold" : "text-gray-500"}>
+                    {quests.watches >= QUEST_TARGETS.watches ? "✓" : "+30 XP"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-gray-300">
+                  <span>Bookmark {quests.bookmarks}/{QUEST_TARGETS.bookmarks} post</span>
+                  <span className={quests.bookmarks >= QUEST_TARGETS.bookmarks ? "text-green-400 font-bold" : "text-gray-500"}>
+                    {quests.bookmarks >= QUEST_TARGETS.bookmarks ? "✓" : "+15 XP"}
+                  </span>
+                </div>
+              </div>
+              {quests.done && !user ? (
+                <button
+                  onClick={() => openAuth("up")}
+                  className="mt-3 w-full rounded-full border border-white/15 text-gray-200 text-xs font-semibold py-1.5 hover:border-white/35 transition-colors"
+                >
+                  Sign up to claim Daily Chest
+                </button>
+              ) : quests.done ? (
+                <button
+                  onClick={() => {
+                    showToast("💎 Daily Chest claimed! +100 XP");
+                    try { localStorage.removeItem("teklrn-q-chest"); } catch {}
+                    setQuests({ reads: 0, watches: 0, bookmarks: 0, done: false });
+                    try { localStorage.removeItem(`teklrn-q-${dayKey(new Date())}`); } catch {}
+                  }}
+                  className="mt-3 w-full rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-xs font-bold py-1.5 hover:opacity-90 transition-opacity shadow-[0_0_15px_rgba(251,191,36,0.4)]"
+                >
+                  Claim Daily Chest +100 XP
+                </button>
+              ) : (
+                <p className="mt-2 text-[10px] text-gray-500">Complete all 3 today for a +100 XP chest.</p>
               )}
             </div>
 
