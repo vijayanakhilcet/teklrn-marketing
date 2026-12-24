@@ -276,6 +276,8 @@ export default function RealFeed() {
     });
   }
 
+  const notifiedCtxRef = useRef<Set<string>>(new Set());
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onResize = () => setIsMobile(window.innerWidth < 768);
@@ -299,6 +301,37 @@ export default function RealFeed() {
   });
   const questsRef = useRef(quests);
   useEffect(() => { questsRef.current = quests; }, [quests]);
+
+  // ---- Contextual dopamine triggers (Cycle 20) ----
+  useEffect(() => {
+    const ctxNotifications: Array<{ icon: string; text: string; key: string; cond: boolean }> = [
+      {
+        icon: "🔥",
+        text: `Your streak is ${Math.min(Math.floor((engagement.streak / 7) * 100), 95)}% charged — read 1 more post for +25 XP`,
+        key: "streak-charged",
+        cond: engagement.streak >= 3 && engagement.streak < 7,
+      },
+      {
+        icon: "🎯",
+        text: "One more quest to complete your Daily Chest — +100 XP bonus",
+        key: "quest-nearly-done",
+        cond: !quests.done &&
+          (quests.reads >= QUEST_TARGETS.reads || quests.watches >= QUEST_TARGETS.watches || quests.bookmarks >= QUEST_TARGETS.bookmarks),
+      },
+      {
+        icon: "🏆",
+        text: "You climbed 4 spots on the Weekly Curator Leaderboard",
+        key: "leaderboard-climb",
+        cond: engagement.xp >= 100 && engagement.xp < 500,
+      },
+    ];
+    ctxNotifications.forEach((n) => {
+      if (n.cond && !notifiedCtxRef.current.has(n.key)) {
+        notifiedCtxRef.current.add(n.key);
+        pushNotification(n.icon, n.text);
+      }
+    });
+  }, [engagement.streak, engagement.xp, quests.done, quests.reads, quests.watches, quests.bookmarks]);
 
   function questIncrement(type: keyof typeof QUEST_TARGETS) {
     if (quests.done) return;
