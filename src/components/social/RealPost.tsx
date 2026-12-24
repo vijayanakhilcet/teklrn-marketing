@@ -95,6 +95,7 @@ export default function RealPost({
     }
   });
   const [reactedComments, setReactedComments] = useState<Set<string>>(() => new Set());
+  const [postReactions, setPostReactions] = useState<Record<string, number>>({});
   const [showTipModal, setShowTipModal] = useState(false);
 
   // Creator Profile Hover Card — Cycle 22
@@ -436,6 +437,20 @@ export default function RealPost({
                 <span className="text-[10px] font-bold">Share &amp; Earn +50 XP</span>
               </button>
             )}
+            {/* Quick emoji reactions — Cycle 38 */}
+            <div className="flex gap-1 mt-2">
+              {["👍", "❤️", "😂", "🔥"].map((emoji) => (
+                <button
+                  key={emoji}
+                  onClick={() => {
+                    setPostReactions((prev) => ({ ...prev, [emoji]: (prev[emoji] ?? 0) + 1 }));
+                  }}
+                  className={`rounded-full text-xs px-2 py-0.5 transition-colors ${postReactions[emoji] ? "bg-brand-blue/20 text-brand-blue" : "bg-white/5 hover:bg-white/10"}`}
+                >
+                  {emoji} <span className="text-[10px] text-gray-500">{postReactions[emoji]}</span>
+                </button>
+              ))}
+            </div>
             {onReport && (
               <button onClick={onReport} aria-label="Report post" className="flex items-center gap-1.5 hover:text-red-400 transition-all active:scale-110">
                 <span className="text-[16px]">🚩</span>
