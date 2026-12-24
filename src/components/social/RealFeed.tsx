@@ -231,6 +231,7 @@ export default function RealFeed() {
   const [showCoachmark, setShowCoachmark] = useState(false);
   const [showCmdPalette, setShowCmdPalette] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
+  const [risingFollowed, setRisingFollowed] = useState<Set<string>>(() => new Set());
   const [topicFilter, setTopicFilter] = useState<string | null>(null);
   const unreadCount = 3;
   const [interests, setInterests] = useState<string[]>(loadInterests);
@@ -2185,6 +2186,48 @@ export default function RealFeed() {
                 Start 7-Day Free Trial
               </a>
               <p className="text-center text-[10px] text-gray-500 mt-1">Cancel anytime · Annual: $96/yr</p>
+            </div>
+
+            {/* Cycle 47 — Rising Voices Today */}
+            <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-orange-400 text-xl">🔥</span>
+                <span className="text-white font-bold text-base">Rising Voices Today</span>
+              </div>
+              <div className="space-y-2">
+                {[
+                  { id: "rv-1", name: "Samira AI", handle: "samiraai", topic: "AI" },
+                  { id: "rv-2", name: "Diego Web", handle: "diegoweb", topic: "Dev" },
+                  { id: "rv-3", name: "Ava Data", handle: "avadata", topic: "Data" },
+                ].map((c) => {
+                  const followed = risingFollowed.has(c.id);
+                  return (
+                    <div key={c.id} className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white/5 transition-colors">
+                      <div className="h-7 w-7 rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 flex items-center justify-center text-[10px] font-bold text-black border border-white/20">
+                        {c.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-white text-xs font-semibold truncate">{c.name}</div>
+                        <div className="text-[10px] text-gray-500 truncate">#{c.topic}</div>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setRisingFollowed((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(c.id)) next.delete(c.id);
+                            else next.add(c.id);
+                            return next;
+                          });
+                          if (!risingFollowed.has(c.id)) gain("follow", `Followed ${c.name}`);
+                        }}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition-colors ${followed ? "bg-white/10 text-gray-400 border border-white/15" : "bg-brand-blue/20 text-brand-blue border border-brand-blue/30 hover:bg-brand-blue/30"}`}
+                      >
+                        {followed ? "Following ✓" : "Follow · +10 XP"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Leaderboard — Cycle 6 */}
