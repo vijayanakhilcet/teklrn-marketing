@@ -195,7 +195,7 @@ function MiniPlayer() {
   useEffect(() => { setDismissed(false); }, [activeId]);
   if (!activeId || dismissed) return null;
   return (
-    <div className="fixed bottom-20 md:bottom-24 right-4 z-[9000] flex items-center gap-2 rounded-xl bg-gray-900/95 border border-white/15 backdrop-blur px-3 py-2 shadow-2xl">
+    <div className="fixed bottom-24 md:bottom-28 right-4 z-[9000] flex items-center gap-2 rounded-xl bg-gray-900/95 border border-white/15 backdrop-blur px-3 py-2 shadow-2xl">
       <span className="text-sm">▶</span>
       <span className="text-xs text-gray-200 font-semibold truncate max-w-[140px]">{activeId}</span>
       <button onClick={() => setDismissed(true)} className="text-gray-400 hover:text-white text-xs px-1">✕</button>
@@ -214,7 +214,7 @@ function ScrollTop() {
   return (
     <button
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-      className="fixed bottom-4 md:bottom-12 right-4 z-[9000] rounded-full bg-brand-blue text-white px-3 py-2 text-xs font-bold shadow-xl hover:bg-brand-blueDark transition-colors"
+      className="fixed bottom-4 md:bottom-12 left-4 z-[9000] rounded-full bg-brand-blue text-white px-3 py-2 text-xs font-bold shadow-xl hover:bg-brand-blueDark transition-colors"
       aria-label="Scroll to top"
     >
       ↑ Top
