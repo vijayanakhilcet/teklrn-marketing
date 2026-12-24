@@ -10,7 +10,7 @@ import SkeletonPost from "@/components/social/SkeletonPost";
 import SponsorSlot from "@/components/social/SponsorSlot";
 import { usePro } from "@/components/social/use-pro";
 import MessageButton from "@/components/social/MessageButton";
-import { VideoProvider } from "@/components/social/VideoContext";
+import { VideoProvider, useVideoController } from "@/components/social/VideoContext";
 import { fetchLive } from "@/app/social/live";
 import { createPost } from "@/lib/social-store";
 import { topics } from "@/app/social/data";
@@ -187,6 +187,20 @@ export function extractHashtags(text: string): string[] {
     }
   }
   return result;
+}
+
+function MiniPlayer() {
+  const { activeId } = useVideoController();
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => { setDismissed(false); }, [activeId]);
+  if (!activeId || dismissed) return null;
+  return (
+    <div className="fixed bottom-20 md:bottom-24 right-4 z-[9000] flex items-center gap-2 rounded-xl bg-gray-900/95 border border-white/15 backdrop-blur px-3 py-2 shadow-2xl">
+      <span className="text-sm">▶</span>
+      <span className="text-xs text-gray-200 font-semibold truncate max-w-[140px]">{activeId}</span>
+      <button onClick={() => setDismissed(true)} className="text-gray-400 hover:text-white text-xs px-1">✕</button>
+    </div>
+  );
 }
 
 export default function RealFeed() {
@@ -1841,6 +1855,7 @@ export default function RealFeed() {
                     </div>
                   ))}
                 </div>
+                <MiniPlayer />
                 </VideoProvider>
                 {/* Explicit-height sentinel (never collapses to 0px) so the
                     IntersectionObserver always has a target to observe. */}

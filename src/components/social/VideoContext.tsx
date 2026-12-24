@@ -6,6 +6,7 @@ type VideoController = {
   register: (id: string, play: () => void, pause: () => void) => void;
   unregister: (id: string) => void;
   requestPlay: (id: string) => void;
+  activeId: string | null;
 };
 
 const VideoContext = createContext<VideoController | null>(null);
@@ -28,7 +29,7 @@ export function VideoProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <VideoContext.Provider value={{ register, unregister, requestPlay }}>
+    <VideoContext.Provider value={{ register, unregister, requestPlay, activeId }}>
       {children}
     </VideoContext.Provider>
   );
