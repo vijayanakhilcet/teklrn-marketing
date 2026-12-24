@@ -1143,6 +1143,27 @@ export default function RealFeed() {
   if (topicFilter) filteredFeed = filteredFeed.filter((p) => p.topic?.includes(topicFilter));
   const visibleFeed = filteredFeed.filter((p) => !reported.has(p.id));
   const windowedFeed = visibleFeed;
+  // Cycle 45 — Smart content pacing: alternate content types so users never
+  // see 3+ identical blocks in a row (video → image → text → video ...).
+  const pacedFeed = useMemo(() => {
+    const typeOf = (p: PostView) => p.video ? "video" : (p.media && p.media.length > 0 ? "image" : "text");
+    const buckets: Record<string, PostView[]> = { video: [], image: [], text: [] };
+    visibleFeed.forEach((p) => { const t = typeOf(p); buckets[t].push(p); });
+    const out: PostView[] = [];
+    let last = "";
+    let run = 0;
+    const remaining = { ...buckets };
+    while (Object.values(remaining).some((b) => b.length > 0)) {
+      // Pick the bucket that differs from last and has items; round-robin.
+      const order = ["video", "image", "text"].filter((t) => t !== last || run < 2);
+      let picked = order.find((t) => remaining[t].length > 0);
+      if (!picked) picked = ["video", "image", "text"].find((t) => remaining[t].length > 0);
+      if (!picked) break;
+      out.push(remaining[picked].shift() as PostView);
+      if (picked === last) run += 1; else { last = picked; run = 1; }
+    }
+    return out;
+  }, [visibleFeed]);
 
   // Cursor-based batch fetch: appends the next page of server-aggregated
   // posts, deduped against what we already have. When the finite pool is
@@ -1879,7 +1900,7 @@ export default function RealFeed() {
               >
                 <div ref={topSentinelRef} className="h-4" />
                 <VideoProvider>
-                  {windowedFeed.map((pv, i) => {
+                  {pacedFeed.map((pv, i) => {
                     return (
                       <div
                         key={pv.id}
