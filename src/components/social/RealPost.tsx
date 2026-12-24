@@ -442,12 +442,12 @@ export default function RealPost({
               <button onClick={openTip} aria-label="Tip creator" className="rounded-full px-2.5 py-1 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300 border border-amber-500/30 transition-colors">
                 <span className="text-[10px] font-bold">💸 Tip</span>
               </button>
-              <button
-                onClick={() => { setMoreDrawerOpen(true); }}
-                className="rounded-full px-2.5 py-1 hover:bg-white/5 transition-colors"
-              >
-                <span className="text-xs">•••</span>
-              </button>
+               <button
+                 onClick={() => { setMoreDrawerOpen(true); }}
+                 className="rounded-full p-1 hover:bg-white/5 transition-colors"
+               >
+                 <span className="text-[10px] leading-none">•••</span>
+               </button>
             </div>
           </div>
           {/* Cycle 38: emoji reactions — small secondary row */}
