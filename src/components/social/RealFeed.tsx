@@ -1765,10 +1765,19 @@ export default function RealFeed() {
               <ul className="mt-2 space-y-1 text-xs text-gray-300">
                 <li>· Ad-free feed</li>
                 <li>· Verified badge &amp; analytics</li>
+                <li>· Unlimited AI Copilot</li>
               </ul>
-              <a href="/billing?plan=pro" className="mt-3 block text-center rounded-full bg-brand-blue text-white text-sm font-semibold py-2 hover:bg-brand-blueDark transition-colors">
-                Subscribe — $10/mo
+              <div className="mt-3 rounded-xl bg-white/5 border border-white/10 p-3">
+                <div className="text-[10px] text-amber-400 font-bold mb-1">⭐ Trusted by 12,400+ creators</div>
+                <div className="flex text-[10px] text-yellow-400 mb-1">★★★★★</div>
+                <div className="text-[10px] text-gray-400">
+                  Join Teklrn Social Pro today and get unlimited AI actions, locked analytics, and the Streak Freeze perk.
+                </div>
+              </div>
+              <a href="/billing?plan=pro" className="mt-3 block text-center rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-sm font-bold py-2 hover:opacity-90 transition-opacity shadow-[0_0_15px_rgba(251,191,36,0.4)]">
+                Upgrade Pro — $10/mo
               </a>
+              <p className="text-center text-[10px] text-gray-500 mt-1">Annual: $96/yr (save 20%)</p>
             </div>
 
             {/* Leaderboard — Cycle 6 */}

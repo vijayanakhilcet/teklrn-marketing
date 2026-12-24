@@ -76,6 +76,8 @@ export default function RealPost({
       return 0;
     }
   });
+  const [reactedComments, setReactedComments] = useState<Set<string>>(() => new Set());
+  const [showTipModal, setShowTipModal] = useState(false);
 
   function triggerLikeBurst() {
     const now = Date.now();
@@ -151,6 +153,10 @@ export default function RealPost({
     if (aiUsesToday + 1 > 2 && !isPro) {
       openCheckout();
     }
+  }
+
+  function openTip() {
+    setShowTipModal(true);
   }
 
   const persona = {
@@ -339,6 +345,10 @@ export default function RealPost({
             <button onClick={onBookmark} aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} className={`flex items-center gap-1.5 transition-all active:scale-110 ${bookmarked ? "text-brand-blue" : "hover:text-brand-blue"}`}>
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill={bookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>
             </button>
+            <button onClick={openTip} aria-label="Tip creator" className="flex items-center gap-1.5 hover:text-amber-400 transition-all active:scale-110 text-amber-400/70">
+              <span className="text-xs">💸</span>
+              <span className="text-[10px] font-bold">Tip</span>
+            </button>
           </div>
 
           {open && (
@@ -359,6 +369,25 @@ export default function RealPost({
                           <span className="text-gray-500 truncate text-xs">@{cp.handle}</span>
                         </div>
                         <p className="text-sm text-gray-300 break-words">{c.body}</p>
+                        <div className="flex gap-1 mt-1">
+                          {["👍", "❤️", "😂", "🔥"].map((emoji) => (
+                            <button
+                              key={emoji}
+                              onClick={() => {
+                                const key = `${c.id}-${emoji}`;
+                                setReactedComments((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(key)) next.delete(key);
+                                  else next.add(key);
+                                  return next;
+                                });
+                              }}
+                              className={`rounded-full text-sm px-2 py-0.5 transition-colors ${reactedComments.has(`${c.id}-${emoji}`) ? "bg-brand-blue/20" : "bg-white/5 hover:bg-white/10"}`}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   );
@@ -477,6 +506,29 @@ export default function RealPost({
           </div>
         </div>
       )}
+          {showTipModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setShowTipModal(false)}>
+              <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+              <div className="relative w-full max-w-xs rounded-2xl bg-gray-900 border border-white/10 p-6 shadow-2xl text-white" onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => setShowTipModal(false)} className="absolute top-4 right-4 p-2 rounded-lg hover:bg-white/10">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+                <h3 className="text-lg font-bold mb-1">💸 Tip {pv.author?.name ?? "Creator"}</h3>
+                <p className="text-xs text-gray-400 mb-4">Support your favorite creators.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[1, 5, 10, 25].map((amt) => (
+                    <button
+                      key={amt}
+                      onClick={() => setShowTipModal(false)}
+                      className="rounded-full bg-white/10 border border-white/15 py-2 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
+                    >
+                      ${amt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
     </article>
   );
 }
