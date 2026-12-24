@@ -101,6 +101,7 @@ export default function RealPost({
   // Creator Profile Hover Card — Cycle 22
   const [hoverAuthor, setHoverAuthor] = useState<{ id: string; x: number; y: number; name: string; handle: string; isPro: boolean; topics: string | null } | null>(null);
   const [shareCardOpen, setShareCardOpen] = useState(false);
+  const [moreDrawerOpen, setMoreDrawerOpen] = useState(false);
 
   function triggerLikeBurst() {
     const now = Date.now();
@@ -406,65 +407,66 @@ export default function RealPost({
             )}
           </div>
 
-          <div className="flex items-center justify-between mt-3 gap-2 text-gray-500 text-sm">
-            <button onClick={() => { toggleComments(); onToggleComments?.(); }} className="flex items-center gap-1.5 hover:text-brand-blue transition-colors">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M21 15a4 4 0 01-4 4H7l-4 3V7a4 4 0 014-4h10a4 4 0 014 4v8z" /></svg>
-              {pv.commentCount}
-            </button>
-            <button onClick={() => setShowInsights(true)} className="flex items-center gap-1.5 hover:text-brand-blue transition-colors text-gray-500">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-              Insights
-            </button>
-            <button onClick={onRepost} className={`flex items-center gap-1.5 transition-colors ${pv.reposted ? "text-green-500" : "hover:text-green-500"}`}>
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M17 1l4 4-4 4M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4m14 2v2a4 4 0 01-4 4H3" /></svg>
-              {pv.repostCount}
-            </button>
-            <button onClick={onLike} aria-label="Like" className={`flex items-center gap-1.5 transition-all active:scale-125 ${pv.liked ? "text-pink-500" : "hover:text-pink-500"}`}>
-              <svg className={`h-4 w-4 transition-transform ${pv.liked ? "scale-110" : ""}`} viewBox="0 0 24 24" fill={pv.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z" /></svg>
-              {pv.likeCount}
-            </button>
-            <button onClick={onShare} aria-label="Share" className="flex items-center gap-1.5 hover:text-brand-blue transition-all active:scale-110">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-0.482-0.114-0.938-0.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.368-2.684m0 0a3 3 0 11-5.368 2.684zm0 9.316a3 3 0 105.368 2.684z" /></svg>
-              Share
-            </button>
-            <button onClick={() => setShareCardOpen(true)} aria-label="Share card" className="flex items-center gap-1.5 hover:text-amber-400 transition-all active:scale-110">
-              <span className="text-sm">📸</span>
-              <span className="text-[10px] font-bold text-amber-400/70">Share Card</span>
-            </button>
-            {onShareEarn && (
-              <button onClick={onShareEarn} aria-label="Share & earn" className="flex items-center gap-1.5 hover:text-amber-400 transition-all active:scale-110 text-amber-400/70">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                <span className="text-[10px] font-bold">Share &amp; Earn +50 XP</span>
+          {/* Cycle 41: decluttered primary action row */}
+          <div className="flex items-center justify-between mt-3 gap-1">
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => { toggleComments(); onToggleComments?.(); }}
+                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors ${pv.commentCount > 0 ? "bg-brand-blue/10 text-brand-blue" : "hover:bg-white/5 hover:text-white"}`}
+              >
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M21 15a4 4 0 01-4 4H7l-4 3V7a4 4 0 014-4h10a4 4 0 014 4v8z" /></svg>
+                <span className="text-[10px] font-semibold">{pv.commentCount}</span>
               </button>
-            )}
-            {/* Quick emoji reactions — Cycle 38 */}
-            <div className="flex gap-1 mt-2">
-              {["👍", "❤️", "😂", "🔥"].map((emoji) => (
-                <button
-                  key={emoji}
-                  onClick={() => {
-                    setPostReactions((prev) => ({ ...prev, [emoji]: (prev[emoji] ?? 0) + 1 }));
-                  }}
-                  className={`rounded-full text-xs px-2 py-0.5 transition-colors ${postReactions[emoji] ? "bg-brand-blue/20 text-brand-blue" : "bg-white/5 hover:bg-white/10"}`}
-                >
-                  {emoji} <span className="text-[10px] text-gray-500">{postReactions[emoji]}</span>
-                </button>
-              ))}
+              <button
+                onClick={onLike}
+                aria-label={pv.liked ? "Unlike" : "Like"}
+                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-all active:scale-125 ${pv.liked ? "bg-pink-500 text-white" : "hover:bg-white/5 hover:text-white"}`}
+              >
+                <svg className={`h-4 w-4 transition-transform ${pv.liked ? "scale-110" : ""}`} viewBox="0 0 24 24" fill={pv.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z" /></svg>
+                <span className="text-[10px] font-semibold">{pv.likeCount}</span>
+              </button>
+              <button
+                onClick={onBookmark}
+                aria-label={bookmarked ? "Remove bookmark" : "Bookmark"}
+                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-all active:scale-110 ${bookmarked ? "bg-brand-blue/10 text-brand-blue" : "hover:bg-white/5 hover:text-white"}`}
+              >
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill={bookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>
+              </button>
+              <button onClick={onShare} aria-label="Share" className="rounded-full px-2.5 py-1 hover:bg-white/5 transition-colors">
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-0.482-0.114-0.938-0.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.368-2.684m0 0a3 3 0 11-5.368 2.684zm0 9.316a3 3 0 105.368 2.684z" /></svg>
+              </button>
             </div>
-            {onReport && (
-              <button onClick={onReport} aria-label="Report post" className="flex items-center gap-1.5 hover:text-red-400 transition-all active:scale-110">
-                <span className="text-[16px]">🚩</span>
-                <span className="text-[11px] font-medium">Report</span>
+            <div className="flex items-center gap-1">
+              <button onClick={openTip} aria-label="Tip creator" className="rounded-full px-2.5 py-1 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300 border border-amber-500/30 transition-colors">
+                <span className="text-[10px] font-bold">💸 Tip</span>
               </button>
-            )}
-            <button onClick={onBookmark} aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} className={`flex items-center gap-1.5 transition-all active:scale-110 ${bookmarked ? "text-brand-blue" : "hover:text-brand-blue"}`}>
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill={bookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>
-            </button>
-            <button onClick={openTip} aria-label="Tip creator" className="flex items-center gap-1.5 hover:text-amber-400 transition-all active:scale-110 text-amber-400/70">
-              <span className="text-xs">💸</span>
-              <span className="text-[10px] font-bold">Tip</span>
-            </button>
+              <button
+                onClick={() => { setMoreDrawerOpen(true); }}
+                className="rounded-full px-2.5 py-1 hover:bg-white/5 transition-colors"
+              >
+                <span className="text-sm">•••</span>
+              </button>
+            </div>
           </div>
+          {/* Cycle 38: emoji reactions — small secondary row */}
+          <div className="flex items-center gap-1 mt-2">
+            {["👍", "❤️", "😂", "🔥"].map((emoji) => (
+              <button
+                key={emoji}
+                onClick={() => {
+                  setPostReactions((prev) => ({ ...prev, [emoji]: (prev[emoji] ?? 0) + 1 }));
+                }}
+                className={`rounded-full px-2 py-0.5 transition-colors text-[10px] ${postReactions[emoji] ? "bg-brand-blue/20 text-brand-blue" : "bg-white/5 hover:bg-white/10"}`}
+              >
+                {emoji} <span className="text-[10px] text-gray-500 ml-0.5">{postReactions[emoji]}</span>
+              </button>
+            ))}
+          </div>
+          {onReport && (
+            <button onClick={onReport} aria-label="Report post" className="mt-1.5 text-[10px] text-red-500/70 hover:text-red-400 hover:underline">
+              🚩 Report post
+            </button>
+          )}
 
           {open && (
             <div className="mt-3 border-t border-white/10 pt-3 space-y-3">
@@ -757,6 +759,51 @@ export default function RealPost({
               >
                 Share Link
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Cycle 41: More drawer — Repost, Insights, Share Card, Share & Earn */}
+      {moreDrawerOpen && (
+        <div className="fixed inset-0 z-[10002] bg-black/70 flex items-center justify-center p-4" onClick={() => setMoreDrawerOpen(false)}>
+          <div className="relative w-full max-w-md rounded-2xl bg-gray-900 border border-white/10 p-4 shadow-2xl text-white" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setMoreDrawerOpen(false)} className="absolute top-3 right-3 p-2 rounded-full hover:bg-white/10 text-gray-400 hover:text-white">
+              <span className="text-sm">✕</span>
+            </button>
+            <h3 className="text-sm font-bold mb-4">More actions</h3>
+            <div className="space-y-2">
+              <button
+                onClick={() => { setMoreDrawerOpen(false); onRepost?.(); }}
+                className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-left hover:bg-white/5 transition-colors"
+              >
+                <span className="text-lg">🔄</span>
+                <span className="flex-1">Repost</span>
+                <span className="text-[10px] text-gray-500">{pv.repostCount ?? 0}</span>
+              </button>
+              <button
+                onClick={() => { setMoreDrawerOpen(false); setShowInsights(true); }}
+                className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-left hover:bg-white/5 transition-colors"
+              >
+                <span className="text-lg">📊</span>
+                <span className="flex-1">Post Insights</span>
+                {!isPro && <span className="ml-auto text-[10px] text-amber-400">Pro</span>}
+              </button>
+              <button
+                onClick={() => { setMoreDrawerOpen(false); setShareCardOpen(true); }}
+                className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-left hover:bg-white/5 transition-colors"
+              >
+                <span className="text-lg">📸</span>
+                <span className="flex-1">Share Image Card</span>
+              </button>
+              {onShareEarn && (
+                <button
+                  onClick={() => { setMoreDrawerOpen(false); onShareEarn?.(); }}
+                  className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-left hover:bg-white/5 transition-colors"
+                >
+                  <span className="text-lg">🔗</span>
+                  <span className="flex-1">Share &amp; Earn +50 XP</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
