@@ -1485,6 +1485,13 @@ export default function RealFeed() {
                 <span className="flame-pulse">🔥</span>
                 {engagement.streak}
               </span>
+              {/* Badges — Cycle 37 */}
+              <div className="flex flex-wrap gap-1 mt-1">
+                {engagement.streak >= 3 && <span className="rounded-full bg-orange-500/20 text-orange-300 text-[10px] font-bold px-2 py-0.5 border border-orange-500/30">🔥 Streak</span>}
+                {bookmarks.length > 0 && <span className="rounded-full bg-white/15 text-white text-[10px] font-bold px-2 py-0.5 border border-white/20">🔖 Collector</span>}
+                {engagement.xp >= 3000 && <span className="rounded-full bg-brand-blue/20 text-brand-blue text-[10px] font-bold px-2 py-0.5 border border-brand-blue/30">🏅 Veteran</span>}
+                {pro && <span className="rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-[10px] font-bold px-2 py-0.5">⭐ Pro</span>}
+              </div>
               <button
                 onClick={() => {
                   const next = (digestsUsedToday || 0) + 1;
