@@ -99,7 +99,7 @@ export default function RealPost({
   const [showTipModal, setShowTipModal] = useState(false);
 
   // Creator Profile Hover Card — Cycle 22
-  const [hoverAuthor, setHoverAuthor] = useState<{ id: string; x: number; y: number; name: string; handle: string; isPro: boolean; topics: string | null } | null>(null);
+  const [hoverAuthor, setHoverAuthor] = useState<{ id: string; x: number; y: number; name: string; handle: string; xp: number; streak: number; isPro: boolean; topics: string | null } | null>(null);
   const [shareCardOpen, setShareCardOpen] = useState(false);
   const [moreDrawerOpen, setMoreDrawerOpen] = useState(false);
 
@@ -228,7 +228,7 @@ export default function RealPost({
       )}
       <div
         className="flex gap-3 relative"
-        onMouseEnter={(e) => setHoverAuthor({ id: pv.author?.id ?? "", x: e.clientX, y: e.clientY, name: persona.name, handle: persona.handle, isPro: isAuthorPro, topics: pv.topic ?? null })}
+        onMouseEnter={(e) => setHoverAuthor({ id: pv.author?.id ?? "", x: e.clientX, y: e.clientY, name: persona.name, handle: persona.handle, xp: (pv.author as { xp?: number })?.xp ?? 2450, streak: (pv.author as { streak?: number })?.streak ?? 5, isPro: isAuthorPro, topics: pv.topic ?? null })}
         onMouseLeave={() => setHoverAuthor(null)}
       >
         {isAuthorPro ? (
@@ -706,7 +706,21 @@ export default function RealPost({
                   <span className="rounded-full bg-brand-blue/15 text-brand-blue text-[9px] font-bold px-1.5 py-0.5">#{hoverAuthor.topics.slice(0, 12)}</span>
                 </div>
               )}
-              <div className="text-[10px] text-gray-500 mb-2">Level 3 · Posts 24 · Follows 89</div>
+              <div className="flex flex-wrap gap-1 mb-1">
+                <span className="rounded-full bg-orange-500/20 text-orange-300 text-[10px] font-bold px-2 py-0.5 border border-orange-500/30 flex items-center gap-1">
+                  <span className="flame-pulse">🔥</span>{hoverAuthor.streak}-day streak
+                </span>
+                <span className="rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold px-2 py-0.5 border border-amber-500/30">⭐ {hoverAuthor.xp.toLocaleString()} XP</span>
+                {hoverAuthor.isPro && (
+                  <span className="rounded-full bg-gradient-to-r from-brand-blue via-pro-violet to-brand-blue text-black text-[10px] font-bold px-2 py-0.5 shrink-0">⭐ Pro</span>
+                )}
+              </div>
+              {hoverAuthor.topics && (
+                <div className="flex flex-wrap gap-1 mb-2">
+                  <span className="rounded-full bg-brand-blue/15 text-brand-blue text-[9px] font-bold px-1.5 py-0.5">#{hoverAuthor.topics.slice(0, 12)}</span>
+                </div>
+              )}
+              <div className="text-[10px] text-gray-500 mb-2">Posts 24 · Follows 89</div>
               <button
                 onClick={(e) => { e.stopPropagation(); onFollow(); }}
                 className="w-full rounded-full border border-brand-blue/40 bg-brand-blue/10 px-2 py-1 text-xs text-brand-blue font-semibold hover:bg-brand-blue/20 transition-colors"
