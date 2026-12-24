@@ -68,7 +68,7 @@ export default function AppInstallPrompt() {
         bottom: "calc(64px + env(safe-area-inset-bottom, 0px))",
         left: 12,
         right: 12,
-        zIndex: 60,
+        zIndex: 1000,
         maxHeight: 56,
         display: "flex",
         alignItems: "center",
@@ -100,7 +100,7 @@ export default function AppInstallPrompt() {
       {iosSheet && (
         <div
           onClick={() => setIosSheet(false)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 70 }}
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 1100 }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
