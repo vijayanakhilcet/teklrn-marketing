@@ -240,6 +240,17 @@ export default function RealFeed() {
     return () => clearInterval(t);
   }, []);
 
+  // ---- Mobile detection + PWA install prompt (Cycle 9) ----
+  const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 768 : false);
+  const [showPwaBanner, setShowPwaBanner] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   // ---- Daily Quests (Cycle 8) ----
   const QUEST_TARGETS = { reads: 5, watches: 2, bookmarks: 1 };
   const [quests, setQuests] = useState(() => {
@@ -866,6 +877,19 @@ export default function RealFeed() {
   const meOr = me ?? fallback;
 
   const levelInfo = levelForXp(engagement.xp);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || isMobile === false) return;
+    try {
+      const key = "teklrn-pwa-visits";
+      const visits = (parseInt(localStorage.getItem(key) || "0", 10) || 0) + 1;
+      localStorage.setItem(key, String(visits));
+      const alreadyDismissed = localStorage.getItem("teklrn-pwa-dismissed");
+      if ((visits >= 2 || levelInfo.level >= 2) && !alreadyDismissed && !showPwaBanner) {
+        setShowPwaBanner(true);
+      }
+    } catch {}
+  }, [isMobile, levelInfo.level, showPwaBanner]);
 
   // Leaderboard: seeded curators plus the current user, ranked by XP.
   const seedCurators = [
@@ -1960,6 +1984,69 @@ export default function RealFeed() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* PWA install banner — Cycle 9 */}
+      {isMobile && showPwaBanner && (
+        <div className="fixed bottom-[90px] left-1/2 -translate-x-1/2 z-[9999] w-full max-w-xs p-0">
+          <div className="bg-[#0b0b0d] border border-white/10 rounded-2xl p-4 shadow-2xl text-white animate-in slide-in-from-top-2 duration-300">
+            <div className="flex items-start gap-3">
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-brand-blue flex items-center justify-center text-xl">📲</div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-white font-bold text-sm">Install Teklrn Social</h3>
+                <p className="text-xs text-gray-400 mt-1">Instant alerts &amp; offline reading — add to your home screen.</p>
+              </div>
+              <button
+                onClick={() => { localStorage.setItem("teklrn-pwa-dismissed", "1"); setShowPwaBanner(false); }}
+                className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-white"
+                aria-label="Dismiss"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+            <div className="mt-4">
+              <button
+                onClick={() => { localStorage.setItem("teklrn-pwa-dismissed", "1"); setShowPwaBanner(false); gain("share", "Installed PWA"); }}
+                className="w-full rounded-full bg-brand-blue text-white text-xs font-bold py-2 hover:bg-brand-blueDark transition-colors"
+              >
+                Install — +100 XP
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile bottom navigation — Cycle 9 */}
+      {isMobile && (
+        <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9998] flex gap-1 rounded-2xl bg-[#0b0b0d]/90 border border-white/10 p-1.5 backdrop-blur-md shadow-2xl">
+          {[
+            { label: "Home", key: "foryou", icon: "⌂" },
+            { label: "Explore", key: "explore", icon: "⌕" },
+            { label: "Videos", key: "videos", icon: "▶" },
+            { label: "Bookmarks", key: "saved", icon: "◑" },
+            { label: "Profile", key: "profile", icon: "◍" },
+          ].map((item) => {
+            const active = item.key === "profile" ? !!user : tabMode === item.key;
+            return (
+              <button
+                key={item.label}
+                onClick={() => {
+                  if (item.key === "profile") { if (!user) return openAuth("up"); showToast(`👋 ${meOr.name}`); }
+                  else if (item.key === "explore") { setFeed((prev) => [...prev].sort(() => Math.random() - 0.5)); showToast("🔀 Shuffled — exploring"); }
+                  else setTabMode(item.key as "foryou" | "videos" | "saved");
+                }}
+                className={`flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-xs transition-colors ${
+                  active
+                    ? "bg-brand-blue text-white shadow-[0_0_12px_rgba(59,130,246,0.4)]"
+                    : "text-gray-400 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <span className="text-xs">{item.icon}</span>
+                <span className={active ? "font-bold" : "text-[10px]"}>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       )}
     </div>
   );
