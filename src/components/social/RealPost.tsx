@@ -76,6 +76,24 @@ export default function RealPost({
       return 0;
     }
   });
+  const [pollVote, setPollVote] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = localStorage.getItem(`teklrn-poll-${pv.id}`);
+      return raw ? parseInt(raw, 10) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [pollCounts, setPollCounts] = useState<number[]>(() => {
+    if (typeof window === "undefined") return [0, 0, 0];
+    try {
+      const raw = localStorage.getItem(`teklrn-poll-counts-${pv.id}`);
+      return raw ? JSON.parse(raw) : [0, 0, 0];
+    } catch {
+      return [0, 0, 0];
+    }
+  });
   const [reactedComments, setReactedComments] = useState<Set<string>>(() => new Set());
   const [showTipModal, setShowTipModal] = useState(false);
 
@@ -168,6 +186,28 @@ export default function RealPost({
     verified: pv.author?.verified ?? false,
   };
 
+  const pollOptions = ((): string[] => {
+    const topic = (pv.topic || "").toLowerCase();
+    if (topic.includes("ai") || topic.includes("tech")) return ["AGI by 2027", "2030+", "Never"];
+    if (topic.includes("space")) return ["Moon 2026", "Mars first", "2030+"];
+    if (topic.includes("dev") || topic.includes("code")) return ["Rust", "Go", "TypeScript"];
+    if (topic.includes("crypto")) return ["Bullish", "Bearish", "Sideways"];
+    return ["Yes", "No", "Maybe"];
+  })();
+
+  function onPollVote(idx: number) {
+    if (pollVote !== null) return;
+    const next = [...pollCounts];
+    while (next.length < pollOptions.length) next.push(0);
+    next[idx] += 1;
+    setPollVote(idx);
+    setPollCounts(next);
+    try {
+      localStorage.setItem(`teklrn-poll-${pv.id}`, String(idx));
+      localStorage.setItem(`teklrn-poll-counts-${pv.id}`, JSON.stringify(next));
+    } catch {}
+  }
+
   // Text-only posts render without media. A video player is only shown
   // when the post carries its own video (pv.video).
   return (
@@ -237,7 +277,55 @@ export default function RealPost({
             })}
           </p>
 
-          {/* AI Copilot chips — 2 free/day, then Pro paywall */}
+          {/* Hot-Take Poll — Cycle 16 */}
+          {pollOptions.length > 0 && (
+            <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
+              <div className="text-xs font-bold text-white mb-2">🔥 Hot Take Poll</div>
+              <div className="space-y-2">
+                {pollOptions.map((opt, idx) => {
+                  const total = pollCounts.reduce((a, b) => a + b, 0) || 1;
+                  const pct = Math.round(((pollCounts[idx] || 0) / total) * 100);
+                  const voted = pollVote !== null;
+                  const isChosen = pollVote === idx;
+                  return (
+                    <button
+                      key={opt}
+                      onClick={() => onPollVote(idx)}
+                      disabled={voted}
+                      className={`w-full text-left relative overflow-hidden rounded-lg border px-3 py-2 text-xs font-medium transition-all active:scale-[0.98] ${
+                        voted
+                          ? isChosen
+                            ? "border-brand-blue bg-brand-blue/20 text-white"
+                            : "border-white/10 bg-white/5 text-gray-300"
+                          : "border-white/10 bg-white/5 text-gray-200 hover:border-white/25 hover:bg-white/10"
+                      }`}
+                    >
+                      {voted && (
+                        <div
+                          className="absolute inset-y-0 left-0 bg-brand-blue/20 transition-all duration-700 ease-out"
+                          style={{ width: `${pct}%` }}
+                        />
+                      )}
+                      <div className="relative flex items-center justify-between">
+                        <span>{opt}</span>
+                        {voted && <span className="text-[10px] font-bold text-gray-400">{pct}%</span>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {pollVote !== null && (
+                <div className="mt-2 flex items-center justify-between text-[10px] text-gray-500">
+                  <span>{pollCounts.reduce((a, b) => a + b, 0)} votes</span>
+                  {!isPro && (
+                    <button onClick={() => setShowInsights(true)} className="text-amber-400 hover:text-amber-300 font-bold">
+                      See what Pro analysts voted 🔒
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           {!isPro && aiUsesToday >= 2 && (
             <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
               <div className="flex items-start gap-3">
