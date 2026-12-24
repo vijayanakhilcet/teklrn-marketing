@@ -1053,14 +1053,14 @@ export const brandPosters: BrandPoster[] = [
     hashtags: ["#CGI", "#Consulting", "#AI", "#Cloud", "#Digital"],
   },
   {
-    name: "Bank of America",
-    handle: "BankofAmerica",
-    from: "#e31837",
-    to: "#012169",
+    name: "DocuVault",
+    handle: "docuvault",
+    from: "#f59e0b",
+    to: "#b45309",
     verified: true,
-    logo: "https://www.google.com/s2/favicons?domain=bankofamerica.com&sz=64",
-    topic: "Finance",
-    hashtags: ["#BankofAmerica", "#Finance", "#AI", "#Banking", "#Innovation"],
+    logo: "https://www.google.com/s2/favicons?domain=youtube.com&sz=64",
+    topic: "World",
+    hashtags: ["#Documentary", "#Biography", "#History", "#FamousPeople"],
   },
 ];
 
@@ -1074,6 +1074,7 @@ export const personas: Persona[] = [
   { name: "Ava Rossi", handle: "avarossi", from: "#f97316", to: "#ec4899", logo: "https://www.google.com/s2/favicons?domain=instagram.com&sz=64" },
   { name: "Noah Kim", handle: "noahkim", from: "#84cc16", to: "#10b981", logo: "https://www.google.com/s2/favicons?domain=youtube.com&sz=64" },
   { name: "Priya Nair", handle: "priyanair", from: "#a855f7", to: "#6366f1", verified: true, logo: "https://www.google.com/s2/favicons?domain=medium.com&sz=64" },
+  { name: "DocuVault", handle: "docuvault", from: "#f59e0b", to: "#b45309", verified: true, logo: "https://www.google.com/s2/favicons?domain=youtube.com&sz=64" },
 ];
 
 export const topics = [
