@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Avatar from "@/components/social/Avatar";
 import Carousel from "@/components/social/Carousel";
 import MediaPlayer from "@/components/social/MediaPlayer";
@@ -96,6 +97,7 @@ export default function RealPost({
   });
   const [reactedComments, setReactedComments] = useState<Set<string>>(() => new Set());
   const [postReactions, setPostReactions] = useState<Record<string, number>>({});
+  const router = useRouter();
   const [showTipModal, setShowTipModal] = useState(false);
 
   // Creator Profile Hover Card — Cycle 22
@@ -768,7 +770,7 @@ export default function RealPost({
                 ⬇ Download
               </button>
               <button
-                onClick={() => { setShareCardOpen(false); onShare?.(); }}
+                onClick={() => { setShareCardOpen(false); router.push(`/social/post/${pv.id}`); }}
                 className="flex-1 rounded-full bg-white/10 text-white text-sm font-bold py-2 hover:bg-white/20 transition-colors"
               >
                 Share Link
