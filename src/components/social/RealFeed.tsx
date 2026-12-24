@@ -233,6 +233,7 @@ export default function RealFeed() {
   const [cmdQuery, setCmdQuery] = useState("");
   const [risingFollowed, setRisingFollowed] = useState<Set<string>>(() => new Set());
   const [topicFilter, setTopicFilter] = useState<string | null>(null);
+  const [compactHeader, setCompactHeader] = useState(false);
   const unreadCount = 3;
   const [interests, setInterests] = useState<string[]>(loadInterests);
   const [activeKey, setActiveKey] = useState<string>(cacheKeyFor(loadInterests()));
@@ -1080,6 +1081,17 @@ export default function RealFeed() {
     };
   }, [user, engagement.xp, engagement.counts.reads]);
 
+  // Cycle 52: Scroll-aware header collapse on mobile.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onScroll = () => {
+      if (window.innerWidth < 768) setCompactHeader(window.scrollY > 240);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   // Cycle 46: Command palette keyboard triggers (Cmd/Ctrl+K, /, Esc).
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1524,9 +1536,9 @@ export default function RealFeed() {
                 </button>
               </div>
             </div>
-<div className="px-4 py-2 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl social-sticky">
+<div className="px-3 py-1.5 max-sm:px-2 max-sm:py-1 border-b border-white/10 sticky top-16 sm:top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl social-sticky">
             {/* Trending Ticker Bar — Cycle 23 */}
-            {trending.length > 0 && (
+            {!compactHeader && trending.length > 0 && (
               <div className="mb-2 -mx-4 px-2 py-1.5 bg-gradient-to-r from-amber-500/10 via-brand-blue/10 to-pink-500/10 border-b border-white/5 overflow-hidden">
                 <div className="flex items-center gap-2 text-[10px] text-gray-400 mb-1">
                   <span className="font-bold text-amber-400">🔥 Trending Now</span>
@@ -1553,10 +1565,10 @@ export default function RealFeed() {
               <h1 className="text-white font-bold text-lg leading-tight">Home</h1>
               <p className="text-gray-500 text-xs">Real people, real discussions</p>
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className={`flex flex-wrap items-center gap-1.5 ${compactHeader ? "mt-1" : "mt-2 max-sm:mt-1"}`}>
               <button
                 onClick={() => setShowInterests((s) => !s)}
-                className="flex items-center gap-1.5 text-xs font-medium text-brand-blue hover:text-brand-blue border border-brand-blue/30 rounded-full px-3 py-1.5 transition-colors"
+                className="flex items-center gap-1.5 text-xs max-sm:text-[11px] font-medium text-brand-blue hover:text-brand-blue border border-brand-blue/30 rounded-full px-2.5 py-1 max-sm:px-2 max-sm:py-0.5 transition-colors"
                 aria-label="Edit interests"
                 title="Edit interests"
               >
@@ -1573,12 +1585,14 @@ export default function RealFeed() {
                 {engagement.streak}
               </span>
               {/* Badges — Cycle 37 */}
-              <div className="flex flex-wrap gap-1 mt-1">
+              {!compactHeader && (
+              <div className="flex flex-wrap gap-1">
                 {engagement.streak >= 3 && <span className="rounded-full bg-orange-500/20 text-orange-300 text-[10px] font-bold px-2 py-0.5 border border-orange-500/30">🔥 Streak</span>}
                 {bookmarks.length > 0 && <span className="rounded-full bg-white/15 text-white text-[10px] font-bold px-2 py-0.5 border border-white/20">🔖 Collector</span>}
                 {engagement.xp >= 3000 && <span className="rounded-full bg-brand-blue/20 text-brand-blue text-[10px] font-bold px-2 py-0.5 border border-brand-blue/30">🏅 Veteran</span>}
                 {pro && <span className="rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-[10px] font-bold px-2 py-0.5">⭐ Pro</span>}
               </div>
+            )}
               <button
                 onClick={() => {
                   const next = (digestsUsedToday || 0) + 1;
@@ -1586,7 +1600,7 @@ export default function RealFeed() {
                   try { localStorage.setItem(`teklrn-catchmeup-${dayKey(new Date())}`, String(next)); } catch {}
                   setShowCatchMeUp(true);
                 }}
-                className={`flex items-center gap-1 text-xs font-bold ${digestsUsedToday >= 1 && !pro ? "border-white/10 bg-white/5 text-gray-300" : "border-amber-500/40 bg-amber-500/20 text-amber-300 hover:bg-amber-500/40 transition-colors"} rounded-full px-2.5 py-1.5 ${digestsUsedToday >= 1 && !pro ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
+                className={`flex items-center gap-1 text-xs max-sm:text-[11px] font-bold ${digestsUsedToday >= 1 && !pro ? "border-white/10 bg-white/5 text-gray-300" : "border-amber-500/40 bg-amber-500/20 text-amber-300 hover:bg-amber-500/40 transition-colors"} rounded-full px-2.5 py-1 max-sm:px-2 max-sm:py-0.5 ${digestsUsedToday >= 1 && !pro ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
                 title={digestsUsedToday >= 1 && !pro ? "1 free digest used — upgrade to Pro for unlimited" : "Catch up on top stories in 30s"}
                 disabled={digestsUsedToday >= 1 && !pro}
               >
