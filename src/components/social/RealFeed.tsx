@@ -2052,6 +2052,27 @@ export default function RealFeed() {
                   <span className="text-[10px] font-bold bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black rounded-full px-1.5 py-px">Streak Freeze</span>
                 )}
               </div>
+              {/* Cycle 49 — 7-day streak calendar */}
+              <div className="mt-3 flex items-center justify-between text-[10px] text-gray-500">
+                {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => {
+                  const done = i >= 7 - Math.min(engagement.streak, 7);
+                  return (
+                    <div key={i} className="flex flex-col items-center gap-1">
+                      <div
+                        className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${
+                          done ? "bg-amber-500 text-black shadow-[0_0_10px_rgba(245,158,11,0.6)]" : "bg-white/5 text-gray-600 border border-white/10"
+                        }`}
+                      >
+                        {done ? "✓" : ""}
+                      </div>
+                      <span className={done ? "text-amber-400 font-bold" : "text-gray-600"}>{d}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-3 text-center text-[10px] text-gray-500">
+                💾 Bookmark this page / Add to Home Screen for +50 XP
+              </div>
               <div className="mt-3 flex items-center justify-between text-xs">
                 <span className="font-bold text-white">
                   Lv {levelInfo.level} · {levelInfo.title}
