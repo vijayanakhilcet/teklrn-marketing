@@ -55,7 +55,7 @@ function decideFocus() {
   if (chosenId !== activeId) {
     if (active) active.pause();
     activeId = chosenId;
-    if (chosen) chosen.play();
+    if (chosen) { try { chosen.play(); } catch {} }
   }
 
   // Exclusivity: silence everything else (covers manual starts too).
@@ -204,7 +204,7 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
     const id = registerPlayer(el, playVideo, pauseVideo);
     const iframe = iframeRef.current;
     const onLoad = () => {
-      if (activeId === id) playVideo();
+      if (activeId === id) { try { playVideo(); } catch {} }
     };
     iframe?.addEventListener("load", onLoad);
 

@@ -74,7 +74,7 @@ export default function MessageBubble({
   const toggleVoice = () => {
     if (!audioRef.current) return;
     if (playing) audioRef.current.pause();
-    else audioRef.current.play();
+    else audioRef.current.play().catch(() => {});
     setPlaying(!playing);
   };
 

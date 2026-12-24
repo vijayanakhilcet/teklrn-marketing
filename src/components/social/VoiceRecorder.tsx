@@ -168,7 +168,7 @@ export default function VoiceRecorder({ onSend, disabled = false, autoStart = fa
       ) : (
         <div className="flex items-center gap-2">
           <button
-            onClick={() => setPreviewPlaying((p) => { if (!p) audioRef.current?.play(); else audioRef.current?.pause(); return !p; })}
+            onClick={() => setPreviewPlaying((p) => { if (!p) audioRef.current?.play().catch(() => {}); else audioRef.current?.pause(); return !p; })}
             title="Preview"
             className="w-7 h-7 rounded-full border border-white/20 bg-white/5 text-white hover:bg-white/10 transition-colors flex items-center justify-center p-1"
             aria-label={previewPlaying ? "Pause preview" : "Play preview"}
