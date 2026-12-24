@@ -448,12 +448,16 @@ export default function RealPost({
               ) : (
                 comments.map((c) => {
                   const cp = { name: c.author.name, handle: c.author.username ?? c.author.id?.slice(0, 6) ?? "", from: c.author.from_color, to: c.author.to_color };
+                  const isSupporter = typeof window !== "undefined" && c.author.id && localStorage.getItem(`teklrn-tipped-${c.author.id}`) === "1";
                   return (
                     <div key={c.id} className="flex gap-2">
                       <Avatar persona={cp} size={32} />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 text-xs">
                           <span className="font-semibold text-white truncate">{c.author.name}</span>
+                          {isSupporter && (
+                            <span className="text-[10px] font-bold bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black rounded-full px-1.5 py-px">Supporter</span>
+                          )}
                           <span className="text-gray-500 truncate text-xs">@{cp.handle}</span>
                         </div>
                         <p className="text-sm text-gray-300 break-words">{c.body}</p>
@@ -492,6 +496,15 @@ export default function RealPost({
                 <button type="submit" disabled={!draft.trim()} className="rounded-full bg-brand-blue text-white text-sm font-semibold px-4 py-1.5 hover:bg-brand-blueDark transition-colors disabled:opacity-40">
                   Reply
                 </button>
+                {!isPro && (
+                  <button
+                    type="button"
+                    className="ml-1 rounded-full border border-white/15 bg-white/5 px-2 py-1.5 text-[10px] text-amber-400 font-bold hover:border-amber-500 transition-colors"
+                    title="Highlight your reply ($2 or free with Pro)"
+                  >
+                    ✨ Highlight
+                  </button>
+                )}
               </form>
             </div>
           )}
@@ -602,17 +615,26 @@ export default function RealPost({
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
                 <h3 className="text-lg font-bold mb-1">💸 Tip {pv.author?.name ?? "Creator"}</h3>
-                <p className="text-xs text-gray-400 mb-4">Support your favorite creators.</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {[1, 5, 10, 25].map((amt) => (
+                <p className="text-xs text-gray-400 mb-4">Support your favorite creators. 88% goes directly to them.</p>
+                <div className="grid grid-cols-3 gap-2 mb-3">
+                  {[
+                    { amt: 2, label: "☕", sub: "Coffee" },
+                    { amt: 5, label: "⚡", sub: "Boost" },
+                    { amt: 10, label: "🚀", sub: "Rocket" },
+                  ].map(({ amt, label, sub }) => (
                     <button
                       key={amt}
                       onClick={() => setShowTipModal(false)}
-                      className="rounded-full bg-white/10 border border-white/15 py-2 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
+                      className="flex flex-col items-center gap-1 rounded-xl bg-gradient-to-br from-amber-400/20 to-brand-blue/20 border border-white/15 py-3 text-white hover:opacity-90 transition-opacity"
                     >
-                      ${amt}
+                      <span className="text-xl">{label}</span>
+                      <span className="text-sm font-bold">${amt}</span>
+                      <span className="text-[10px] text-gray-400">{sub}</span>
                     </button>
                   ))}
+                </div>
+                <div className="rounded-xl bg-white/5 border border-white/10 p-2 text-[10px] text-gray-400 text-center">
+                  Platform fee 12% · 88% to creator
                 </div>
               </div>
             </div>
