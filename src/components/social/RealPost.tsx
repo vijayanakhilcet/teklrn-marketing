@@ -453,44 +453,60 @@ export default function RealPost({
               ) : comments.length === 0 ? (
                 <p className="text-gray-500 text-sm">No comments yet. Start the discussion.</p>
               ) : (
-                comments.map((c) => {
-                  const cp = { name: c.author.name, handle: c.author.username ?? c.author.id?.slice(0, 6) ?? "", from: c.author.from_color, to: c.author.to_color };
-                  const isSupporter = typeof window !== "undefined" && c.author.id && localStorage.getItem(`teklrn-tipped-${c.author.id}`) === "1";
-                  return (
-                    <div key={c.id} className="flex gap-2">
-                      <Avatar persona={cp} size={32} />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 text-xs">
-                          <span className="font-semibold text-white truncate">{c.author.name}</span>
-                          {isSupporter && (
-                            <span className="text-[10px] font-bold bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black rounded-full px-1.5 py-px">Supporter</span>
-                          )}
-                          <span className="text-gray-500 truncate text-xs">@{cp.handle}</span>
-                        </div>
-                        <p className="text-sm text-gray-300 break-words">{c.body}</p>
-                        <div className="flex gap-1 mt-1">
-                          {["👍", "❤️", "😂", "🔥"].map((emoji) => (
-                            <button
-                              key={emoji}
-                              onClick={() => {
-                                const key = `${c.id}-${emoji}`;
-                                setReactedComments((prev) => {
-                                  const next = new Set(prev);
-                                  if (next.has(key)) next.delete(key);
-                                  else next.add(key);
-                                  return next;
-                                });
-                              }}
-                              className={`rounded-full text-sm px-2 py-0.5 transition-colors ${reactedComments.has(`${c.id}-${emoji}`) ? "bg-brand-blue/20" : "bg-white/5 hover:bg-white/10"}`}
-                            >
-                              {emoji}
-                            </button>
-                          ))}
+                <>
+                  {comments.length > 0 && (
+                    <div className="rounded-xl bg-brand-blue/10 border border-brand-blue/20 p-2 mb-2">
+                      <div className="flex items-center gap-1.5 text-[10px] text-brand-blue font-bold mb-1">
+                        💬 Top take by @{comments[0].author.username ?? comments[0].author.id?.slice(0, 6)} · {comments.length} replies
+                      </div>
+                      <p className="text-xs text-gray-200 line-clamp-2">{comments[0].body}</p>
+                      <button
+                        onClick={toggleComments}
+                        className="mt-1 text-[10px] font-bold text-brand-blue hover:text-brand-blue/70"
+                      >
+                        Join debate (+15 XP) →
+                      </button>
+                    </div>
+                  )}
+                  {comments.map((c) => {
+                    const cp = { name: c.author.name, handle: c.author.username ?? c.author.id?.slice(0, 6) ?? "", from: c.author.from_color, to: c.author.to_color };
+                    const isSupporter = typeof window !== "undefined" && c.author.id && localStorage.getItem(`teklrn-tipped-${c.author.id}`) === "1";
+                    return (
+                      <div key={c.id} className="flex gap-2">
+                        <Avatar persona={cp} size={32} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 text-xs">
+                            <span className="font-semibold text-white truncate">{c.author.name}</span>
+                            {isSupporter && (
+                              <span className="text-[10px] font-bold bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black rounded-full px-1.5 py-px">Supporter</span>
+                            )}
+                            <span className="text-gray-500 truncate text-xs">@{cp.handle}</span>
+                          </div>
+                          <p className="text-sm text-gray-300 break-words">{c.body}</p>
+                          <div className="flex gap-1 mt-1">
+                            {["👍", "❤️", "😂", "🔥"].map((emoji) => (
+                              <button
+                                key={emoji}
+                                onClick={() => {
+                                  const key = `${c.id}-${emoji}`;
+                                  setReactedComments((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(key)) next.delete(key);
+                                    else next.add(key);
+                                    return next;
+                                  });
+                                }}
+                                className={`rounded-full text-sm px-2 py-0.5 transition-colors ${reactedComments.has(`${c.id}-${emoji}`) ? "bg-brand-blue/20" : "bg-white/5 hover:bg-white/10"}`}
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </>
               )}
               <form onSubmit={submit} className="flex gap-2 items-center">
                 <Avatar persona={{ name: me.name, handle: me.username ?? "me", from: me.from_color, to: me.to_color }} size={32} />
