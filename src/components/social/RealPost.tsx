@@ -97,6 +97,9 @@ export default function RealPost({
   const [reactedComments, setReactedComments] = useState<Set<string>>(() => new Set());
   const [showTipModal, setShowTipModal] = useState(false);
 
+  // Creator Profile Hover Card — Cycle 22
+  const [hoverAuthor, setHoverAuthor] = useState<{ id: string; x: number; y: number } | null>(null);
+
   function triggerLikeBurst() {
     const now = Date.now();
     if (now - lastBurstRef.current < 500) return;
@@ -220,7 +223,11 @@ export default function RealPost({
           </span>
         </div>
       )}
-      <div className="flex gap-3 relative">
+      <div
+        className="flex gap-3 relative"
+        onMouseEnter={(e) => setHoverAuthor({ id: pv.author?.id ?? "", x: e.clientX, y: e.clientY })}
+        onMouseLeave={() => setHoverAuthor(null)}
+      >
         {isAuthorPro ? (
           <div className="relative flex items-center justify-center">
             <div className="absolute -inset-0.5 rounded-full p-[2px] bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 rounded-full animate-[spin_3s_linear_infinite] mask-[radial-gradient(transparent_60%,#000_65%)] -moz-mask-[radial-gradient(transparent_60%,#000_65%)] -webkit-mask-[radial-gradient(transparent_60%,#000_65%)]" />
@@ -636,6 +643,36 @@ export default function RealPost({
                 <div className="rounded-xl bg-white/5 border border-white/10 p-2 text-[10px] text-gray-400 text-center">
                   Platform fee 12% · 88% to creator
                 </div>
+              </div>
+            </div>
+          )}
+          {hoverAuthor && (
+            <div
+              className="fixed z-[10001] pointer-events-none rounded-xl bg-gray-900 border border-white/10 p-3 shadow-2xl text-white min-w-[200px]"
+              style={{ left: hoverAuthor.x + 16, top: hoverAuthor.y - 10 }}
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <div className="h-8 w-8 rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 flex items-center justify-center text-xs font-bold overflow-hidden border border-white/20">
+                  {hoverAuthor.id.slice(0, 2).toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold text-white truncate">Creator</div>
+                  <div className="text-[10px] text-gray-400 truncate">@{hoverAuthor.id.slice(0, 6)}</div>
+                </div>
+              </div>
+                <div className="space-y-2">
+                <div className="flex justify-between text-[10px] text-gray-500">
+                  <span>Level</span> <span className="text-white font-bold">3</span>
+                </div>
+                <div className="flex justify-between text-[10px] text-gray-500">
+                  <span>Posts</span> <span className="text-white font-bold">24</span>
+                </div>
+                <button
+                  onClick={(e) => { e.stopPropagation(); }}
+                  className="w-full rounded-full border border-white/15 bg-white/5 px-2 py-1 text-xs text-gray-200 font-semibold hover:bg-white/10 hover:text-white transition-colors"
+                >
+                  Follow
+                </button>
               </div>
             </div>
           )}
