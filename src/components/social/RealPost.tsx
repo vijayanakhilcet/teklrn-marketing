@@ -177,7 +177,7 @@ export default function RealPost({
       <div className="flex gap-3 relative">
         {isAuthorPro ? (
           <div className="relative flex items-center justify-center">
-            <div className="absolute -inset-0.5 rounded-full p-[2px] bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 rounded-full animate-[spin_3s_linear_infinite] mask-[radial-gradient(transparent_60%,#000_65%)] -moz-mask-[radial-gradient(transparent_60%,#000_65%)] -webkit-mask-[radial-gradient(transparent_60%,#000_65%)]" />
+            <div className="absolute -inset-0.5 rounded-full p-[2px] bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 rounded-full animate-[spin_3s_linear_infinite] mask-[radial-gradient(transparent_60%,#000_65%)] -moz-mask-[radial-gradient(transparent_60%,#000_65%)] -webkit-mask-[radial-gradient(transparent_60%,#000_65%)]" />
             <Avatar persona={persona} />
           </div>
         ) : (
@@ -187,7 +187,7 @@ export default function RealPost({
           <div className="flex items-baseline gap-1.5 mb-0.5">
             <span className="font-semibold text-white truncate">{persona.name}</span>
             {isAuthorPro && (
-              <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 text-black text-[10px] font-bold shrink-0">
+              <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-[10px] font-bold shrink-0">
                 PRO
               </span>
             )}
@@ -243,7 +243,7 @@ export default function RealPost({
                   </div>
                   <button
                     onClick={openCheckout}
-                    className="w-full rounded-full bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 text-black text-xs font-bold py-1.5 hover:opacity-90 transition-opacity"
+                    className="w-full rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-xs font-bold py-1.5 hover:opacity-90 transition-opacity"
                   >
                     Upgrade to Pro — $10/mo
                   </button>
@@ -466,7 +466,7 @@ export default function RealPost({
                     </div>
                     <button
                       onClick={openCheckout}
-                      className="w-full rounded-full bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 text-black font-bold text-sm py-2.5 hover:opacity-90 transition-opacity shadow-[0_0_20px_rgba(251,191,36,0.4)]"
+                      className="w-full rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black font-bold text-sm py-2.5 hover:opacity-90 transition-opacity shadow-[0_0_20px_rgba(251,191,36,0.4)]"
                     >
                       Unlock Pro Analytics
                     </button>

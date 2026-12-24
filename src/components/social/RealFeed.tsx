@@ -217,6 +217,7 @@ export default function RealFeed() {
   const [guestSaveXp, setGuestSaveXp] = useState(0);
   const [scrollPct, setScrollPct] = useState(0);
   const [scrollOffset, setScrollOffset] = useState(0);
+  const [autoAdvance, setAutoAdvance] = useState(false);
 
   // ---- Referral engine (Cycle 6) ----
   const [inviteCount, setInviteCount] = useState(() => {
@@ -1252,6 +1253,19 @@ export default function RealFeed() {
                   {t.mode === "saved" && bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}
                 </button>
               ))}
+              {tabMode === "videos" && (
+                <button
+                  onClick={() => setAutoAdvance((p) => !p)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    autoAdvance
+                      ? "bg-amber-500 text-black"
+                      : "bg-white/5 text-gray-300 border border-white/10 hover:border-white/25"
+                  }`}
+                  title={autoAdvance ? "Auto-advance on" : "Auto-advance off"}
+                >
+                  {autoAdvance ? "⏯️ Advance On" : "⏯️ Advance Off"}
+                </button>
+              )}
               {authorFilter && (
                 <button
                   onClick={() => setAuthorFilter("")}
@@ -1331,42 +1345,39 @@ export default function RealFeed() {
                   </span>
                   <span className="text-[11px] text-gray-400 truncate w-full text-center">All</span>
                 </button>
-                {storyAuthors.map(({ author: a }) => {
-                  const selected = authorFilter === a.id;
-                  const seen = seenAuthors.includes(a.id);
-                  return (
-                    <button
-                      key={a.id}
-                      onClick={() => selectAuthor(a.id)}
-                      className="flex flex-col items-center gap-1 shrink-0 w-[64px]"
-                    >
-                      <span
-                        className={`rounded-full p-[2.5px] transition-all active:scale-95 ${
-                          selected
-                            ? "bg-brand-blue"
-                            : seen
-                              ? "bg-white/15"
-                              : "bg-gradient-to-tr from-amber-400 via-pink-500 to-brand-blue"
-                        }`}
-                      >
-                        <Avatar
-                          persona={{
-                            name: a.name,
-                            handle: a.username ?? "",
-                            from: a.from_color,
-                            to: a.to_color,
-                            logo: a.logo,
-                            verified: a.verified ?? false,
-                          }}
-                          size={52}
-                        />
-                      </span>
-                      <span className="text-[11px] text-gray-400 truncate w-full text-center">
-                        {a.name}
-                      </span>
-                    </button>
-                  );
-                })}
+                {storyAuthors.map((s) => (
+                  <button key={s.author.id} onClick={() => selectAuthor(s.author.id)} className="flex flex-col items-center gap-1 shrink-0 w-[64px]">
+                    <span className={`rounded-full p-[2.5px] transition-all active:scale-95 ${authorFilter === s.author.id ? "bg-brand-blue" : seenAuthors.includes(s.author.id) ? "bg-white/15" : "bg-gradient-to-tr from-amber-400 via-pink-500 to-brand-blue"}`}>
+                      <Avatar persona={{ name: s.author.name, handle: s.author.username ?? "", from: s.author.from_color, to: s.author.to_color, logo: s.author.logo, verified: s.author.verified ?? false }} size={52} />
+                    </span>
+                    <span className="text-[11px] text-gray-400 truncate w-full text-center">{s.author.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Reply to Story quick reactions — Cycle 7 */}
+          {authorFilter && user && (
+            <div className="px-3 py-2 border-b border-white/10">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs text-gray-400">Reply to story</span>
+                <span className="text-[10px] text-gray-500 truncate w-24">{storyAuthors.find((s) => s.author.id === authorFilter)?.author.name ?? ""}</span>
+              </div>
+              <div className="flex gap-2">
+                {["🔥", "🚀", "🤯", "💡"].map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => {
+                      gain("comment", "Story reaction");
+                      showToast(`${emoji} +5 XP`);
+                      setAuthorFilter("");
+                    }}
+                    className="rounded-full bg-white/10 border border-white/10 text-xl px-2 py-1 hover:bg-white/20 transition-colors"
+                  >
+                    {emoji}
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -1480,7 +1491,11 @@ export default function RealFeed() {
                 </div>
               )
             ) : (
-              <div ref={feedRef} className="mt-1">
+              <div
+                ref={feedRef}
+                className={`mt-1 ${tabMode === "videos" ? "overflow-y-scroll scroll-snap-type-y mandatory h-[calc(100vh-256px)]" : ""}`}
+                style={{ scrollBehavior: "smooth" }}
+              >
                 <div ref={topSentinelRef} className="h-4" />
                 <VideoProvider>
                   {windowedFeed.map((pv, i) => {
@@ -1490,7 +1505,7 @@ export default function RealFeed() {
                         data-post-id={pv.id}
                         data-has-video={pv.video ? "1" : "0"}
                         ref={i === windowedFeed.length - 1 ? feedRef : undefined}
-                        className={focusedIdx === i ? "ring-2 ring-inset ring-brand-blue/60" : ""}
+                        className={`scroll-snap-start ${tabMode === "videos" ? "min-h-[440px] flex flex-col" : ""} ${focusedIdx === i ? "ring-2 ring-inset ring-brand-blue/60" : ""}`}
                       >
                         <>
                           <RealPost
@@ -1637,14 +1652,14 @@ export default function RealFeed() {
                         #{rank}
                       </span>
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <div className="h-6 w-6 rounded-full bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 flex items-center justify-center text-[10px] font-bold overflow-hidden border border-white/20">
+                        <div className="h-6 w-6 rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 flex items-center justify-center text-[10px] font-bold overflow-hidden border border-white/20">
                           {entry.initials}
                         </div>
                         <div className="min-w-0">
                           <div className={`flex items-center gap-1 text-white text-xs font-semibold truncate`}>
                             {entry.name}
                             {isProBadge && (
-                              <span className="px-1 py-0.5 rounded text-[9px] font-bold bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 text-black">PRO</span>
+                              <span className="px-1 py-0.5 rounded text-[9px] font-bold bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black">PRO</span>
                             )}
                             {isMe && <span className="text-[10px] text-gray-400 ml-1">(you)</span>}
                           </div>
