@@ -218,6 +218,18 @@ export default function RealFeed() {
   const [scrollPct, setScrollPct] = useState(0);
   const [scrollOffset, setScrollOffset] = useState(0);
 
+  // ---- Referral engine (Cycle 6) ----
+  const [inviteCount, setInviteCount] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    try {
+      return parseInt(localStorage.getItem("teklrn-referral-invites") || "0", 10) || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const REFERRAL_GOAL = 3;
+  const INVITE_REWARD_XP = 50;
+
   // Constant DOM footprint: posts are painted lazily via
   // `content-visibility: auto` so memory stays flat while scrolling.
   const feedRef = useRef<HTMLDivElement>(null);
@@ -391,7 +403,20 @@ export default function RealFeed() {
     } catch {
       // User dismissed the share sheet (or clipboard unavailable) — no XP.
     }
-    if (shared) gain("share", "Invited a friend");
+    if (shared) {
+      const next = inviteCount + 1;
+      setInviteCount(next);
+      try {
+        localStorage.setItem("teklrn-referral-invites", String(next));
+      } catch {}
+      gain("share", "Invited a friend");
+      if (next >= REFERRAL_GOAL) {
+        showToast("🎉 3 invites — 1 month Free Pro unlocked!");
+        try {
+          localStorage.setItem("teklrn-referral-pro-month", "1");
+        } catch {}
+      }
+    }
   }
 
   const gainRef = useRef(gain);
@@ -481,6 +506,21 @@ export default function RealFeed() {
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener("teklrn:auth-changed", handleAuthChanged);
     };
+  }, []);
+
+  // Persist ?ref= query param into localStorage so referral credit survives
+  // signup, then clean the URL so it isn't re-read on every navigation.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ref = params.get("ref");
+      if (ref && ref.length > 0) {
+        const existing = localStorage.getItem("teklrn-referrer");
+        if (!existing) localStorage.setItem("teklrn-referrer", ref);
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    } catch {}
   }, []);
 
   // Transfer guest XP when a guest signs up (user transitions null -> authenticated).
@@ -726,6 +766,25 @@ export default function RealFeed() {
     gain("share", "Shared");
   }
 
+  // 1-click shareable card with referral tag — earn +50 XP per share.
+  async function onShareEarn(pv: PostView) {
+    const userId = user?.id ?? meOr.id ?? "guest";
+    const url = `${typeof window !== "undefined" ? window.location.origin : "https://teklrn.com"}/social?ref=${userId}&p=${pv.id}`;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch {
+      /* clipboard unavailable */
+    }
+    if (copied) {
+      showToast("🔗 Link copied! +50 XP");
+      gain("share", "Shared");
+    } else {
+      showToast("Copy failed — share this page's URL");
+    }
+  }
+
   async function signOut() {
     try {
       const baseUrl = typeof window === "undefined" ? "http://localhost:3000" : window.location.origin;
@@ -749,6 +808,35 @@ export default function RealFeed() {
   const meOr = me ?? fallback;
 
   const levelInfo = levelForXp(engagement.xp);
+
+  // Leaderboard: seeded curators plus the current user, ranked by XP.
+  const seedCurators = [
+    { id: "curator-1", name: "Lena Dev", handle: "lenadev", xp: 3420, isPro: true, initials: "LD" },
+    { id: "curator-2", name: "Marcus Tech", handle: "marcustech", xp: 2980, isPro: true, initials: "MT" },
+    { id: "curator-3", name: "Samira AI", handle: "samiraai", xp: 2610, isPro: false, initials: "SA" },
+    { id: "curator-4", name: "Diego Web", handle: "diegoweb", xp: 2100, isPro: false, initials: "DW" },
+    { id: "curator-5", name: "Ava Data", handle: "avadata", xp: 1850, isPro: true, initials: "AD" },
+  ];
+  const leaderboard = useMemo(() => {
+    const meEntry = meOr
+      ? {
+          id: meOr.id,
+          name: meOr.name,
+          handle: meOr.username ?? meOr.id.slice(0, 6),
+          xp: engagement.xp,
+          isPro: pro,
+          initials: (meOr.name ?? "U")
+            .split(" ")
+            .map((w) => w[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase() || "U",
+        }
+      : null;
+    const list = [...seedCurators];
+    if (meEntry && !list.some((e) => e.id === meEntry.id)) list.push(meEntry);
+    return list.sort((a, b) => b.xp - a.xp);
+  }, [engagement.xp, meOr]);
 
   const trendingIds = useMemo(() => {
     const ids = new Set<string>();
@@ -1419,6 +1507,7 @@ export default function RealFeed() {
                             onFollow={() => onFollow(pv.author?.id ?? "")}
                             onBookmark={() => onBookmark(pv)}
                             onShare={() => onShare(pv)}
+                            onShareEarn={() => onShareEarn(pv)}
                             onReport={() => hidePost(pv.id)}
                           />
                           {(i + 1) % 7 === 0 && (
@@ -1528,17 +1617,88 @@ export default function RealFeed() {
               </a>
             </div>
 
+            {/* Leaderboard — Cycle 6 */}
             <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
-              <span className="text-white font-bold text-base">Invite friends</span>
-              <p className="text-gray-400 text-xs mt-1 leading-relaxed">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-yellow-500 text-xl">🏆</span>
+                <span className="text-white font-bold text-base">Top Curators This Week</span>
+              </div>
+              <div className="space-y-2">
+                {leaderboard.map((entry, idx) => {
+                  const isMe = entry.id === meOr.id;
+                  const rank = idx + 1;
+                  const isProBadge = entry.isPro;
+                  return (
+                    <div
+                      key={entry.id}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs transition-colors ${isMe ? "bg-brand-blue/10 border border-brand-blue/30" : "hover:bg-white/5"}`}
+                    >
+                      <span className={`w-5 text-center font-bold ${rank <= 3 ? "text-yellow-400" : "text-gray-500"}`}>
+                        #{rank}
+                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="h-6 w-6 rounded-full bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 flex items-center justify-center text-[10px] font-bold overflow-hidden border border-white/20">
+                          {entry.initials}
+                        </div>
+                        <div className="min-w-0">
+                          <div className={`flex items-center gap-1 text-white text-xs font-semibold truncate`}>
+                            {entry.name}
+                            {isProBadge && (
+                              <span className="px-1 py-0.5 rounded text-[9px] font-bold bg-gradient-to-r from-gold-400 via-cyan-500 to-gold-400 text-black">PRO</span>
+                            )}
+                            {isMe && <span className="text-[10px] text-gray-400 ml-1">(you)</span>}
+                          </div>
+                          <div className="text-[10px] text-gray-500 truncate">@{entry.handle}</div>
+                        </div>
+                      </div>
+                      <span className="ml-auto text-white font-bold">{entry.xp} XP</span>
+                    </div>
+                  );
+                })}
+              </div>
+              {meOr && !leaderboard.some((e) => e.id === meOr.id) && (
+                <div className="mt-3 border border-white/10 rounded-xl p-2 bg-white/5">
+                  <div className="flex items-center justify-between text-xs text-white">
+                    <span>Your rank</span>
+                    <span className="font-bold text-brand-blue">#{leaderboard.length + 1}</span>
+                  </div>
+                  <div className="text-[10px] text-gray-400 mt-1">{engagement.xp} XP · {Math.max(0, 120 - engagement.xp)} XP to Top 25</div>
+                </div>
+              )}
+            </div>
+
+            <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-white font-bold text-base">Invite friends</span>
+                <span className="text-xs font-bold text-amber-400">{inviteCount}/{REFERRAL_GOAL}</span>
+              </div>
+              <p className="text-gray-400 text-xs mt-1 mb-3 leading-relaxed">
                 The feed hits different with your people on it. Share Teklrn Social and earn XP.
               </p>
-              <button
-                onClick={() => void inviteFriends()}
-                className="mt-3 w-full rounded-full border border-white/15 text-gray-200 text-xs font-semibold py-1.5 hover:border-white/35 transition-colors"
-              >
-                Share Teklrn Social
-              </button>
+              <div className="mt-1 h-2 rounded-full bg-white/10 overflow-hidden mb-3">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-400 to-pink-500 transition-[width] duration-500"
+                  style={{ width: `${Math.min((inviteCount / REFERRAL_GOAL) * 100, 100)}%` }}
+                />
+              </div>
+              {inviteCount >= REFERRAL_GOAL ? (
+                <div className="rounded-xl border border-green-500/30 bg-green-500/10 p-3 mb-3">
+                  <div className="text-xs font-bold text-green-400 mb-1">🎉 1 Month Free Pro Unlocked!</div>
+                  <div className="text-[10px] text-gray-400">Share 3 friends to redeem your free month.</div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => void inviteFriends()}
+                  className="w-full rounded-full border border-white/15 text-gray-200 text-xs font-semibold py-1.5 hover:border-white/35 transition-colors"
+                >
+                  Share Teklrn Social
+                </button>
+              )}
+              {inviteCount > 0 && (
+                <p className="text-[10px] text-gray-500 mt-2">
+                  {inviteCount} invite{inviteCount !== 1 ? "s" : ""} so far · +{INVITE_REWARD_XP} XP each
+                </p>
+              )}
             </div>
 
             <AdSlot format="vertical" />
