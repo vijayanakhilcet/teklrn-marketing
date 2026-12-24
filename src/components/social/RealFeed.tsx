@@ -243,6 +243,26 @@ export default function RealFeed() {
   // ---- Mobile detection + PWA install prompt (Cycle 9) ----
   const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth < 768 : false);
   const [showPwaBanner, setShowPwaBanner] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<{ id: string; icon: string; text: string; time: string }[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem("teklrn-notifications");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  function pushNotification(icon: string, text: string) {
+    setNotifications((prev) => {
+      const next = [{ id: `${Date.now()}`, icon, text, time: "just now" }, ...prev].slice(0, 10);
+      try {
+        localStorage.setItem("teklrn-notifications", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -727,6 +747,7 @@ export default function RealFeed() {
     setHashtagFilter("");
     setScrollOffset(0);
     setFocusedIdx(-1);
+    pushNotification("🔔", `${pendingPosts.length} new post${pendingPosts.length > 1 ? "s" : ""} in your feed`);
     requestAnimationFrame(() => {
       feedRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     });
@@ -1647,6 +1668,43 @@ export default function RealFeed() {
                   </div>
                 </div>
                 <MessageButton userId={meOr.id} me={meOr.id} />
+              <div className="mt-2 relative">
+                <button
+                  onClick={() => setShowNotifications((p) => !p)}
+                  className="flex items-center gap-2 w-full rounded-full border border-white/10 px-3 py-1.5 text-xs text-gray-300 hover:border-white/25 transition-colors"
+                >
+                  <span className="text-sm">🔔</span>
+                  <span className="flex-1 text-left">Notifications</span>
+                  {notifications.length > 0 && (
+                    <span className="flex items-center justify-center min-w-5 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold">
+                      {notifications.length}
+                    </span>
+                  )}
+                </button>
+                {showNotifications && (
+                  <div className="absolute left-0 right-0 mt-1 z-40 rounded-xl bg-[#0b0b0d] border border-white/10 shadow-2xl overflow-hidden">
+                    <div className="px-3 py-2 border-b border-white/10 flex items-center justify-between">
+                      <span className="text-white font-bold text-sm">Notifications</span>
+                      <button onClick={() => setNotifications([])} className="text-[10px] text-gray-400 hover:text-white">Clear</button>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <p className="px-3 py-4 text-xs text-gray-500 text-center">No notifications yet.</p>
+                      ) : (
+                        notifications.map((n) => (
+                          <div key={n.id} className="flex items-start gap-2 px-3 py-2 border-b border-white/5 last:border-0">
+                            <span className="text-sm">{n.icon}</span>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs text-gray-200 truncate">{n.text}</p>
+                              <p className="text-[10px] text-gray-500">{n.time}</p>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+</div>
               </div>
             ) : (
               <div className="border border-white/10 rounded-2xl p-4 bg-[#0b0b0d]">
