@@ -260,6 +260,18 @@ export default function RealFeed() {
   const [composeTopic, setComposeTopic] = useState<string>(topics[0] ?? "Tech");
   const [composing, setComposing] = useState(false);
   const [engagement, setEngagement] = useState<EngagementState>(defaultEngagement);
+  const [watchedIds, setWatchedIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const onWatched = (e: Event) => {
+      const src = (e as CustomEvent).detail?.src as string;
+      if (!src || watchedIds.has(src)) return;
+      setWatchedIds((s) => new Set(s).add(src));
+      setQuests((q) => q.done ? q : { ...q, watches: Math.min(q.watches + 1, QUEST_TARGETS.watches) });
+      setXpToast({ id: Date.now(), text: "+15 XP" });
+    };
+    window.addEventListener("video:watched", onWatched);
+    return () => window.removeEventListener("video:watched", onWatched);
+  }, [watchedIds]);
   const [xpToast, setXpToast] = useState<{ id: number; text: string } | null>(null);
   const [seenAuthors, setSeenAuthors] = useState<string[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);

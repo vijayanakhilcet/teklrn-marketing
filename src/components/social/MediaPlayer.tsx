@@ -113,6 +113,19 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const watchedRef = useRef(false);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const onTime = () => {
+      if (!watchedRef.current && v.currentTime >= 5) {
+        watchedRef.current = true;
+        window.dispatchEvent(new CustomEvent("video:watched", { detail: { src } }));
+      }
+    };
+    v.addEventListener("timeupdate", onTime);
+    return () => v.removeEventListener("timeupdate", onTime);
+  }, [src]);
   const [mounted, setMounted] = useState(false);
   const [playing, setPlaying] = useState(false);
 
