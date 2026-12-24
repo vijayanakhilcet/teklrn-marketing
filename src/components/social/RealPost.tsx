@@ -400,7 +400,7 @@ export default function RealPost({
             )}
             {heartBurst && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <svg className="heart-pop h-24 w-24 fill-pink-500 drop-shadow-[0_4px_16px_rgba(236,72,153,0.6)]" viewBox="0 0 24 24">
+                <svg className="heart-pop h-24 w-24 fill-amber-400 drop-shadow-[0_4px_16px_rgba(245,158,11,0.6)]" viewBox="0 0 24 24">
                   <path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z" />
                 </svg>
               </div>
@@ -420,7 +420,7 @@ export default function RealPost({
               <button
                 onClick={onLike}
                 aria-label={pv.liked ? "Unlike" : "Like"}
-                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-all active:scale-125 ${pv.liked ? "bg-pink-500 text-white" : "hover:bg-white/5 hover:text-white"}`}
+                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-all active:scale-125 ${pv.liked ? "bg-amber-500 text-white xp-glow" : "hover:bg-white/5 hover:text-white"}`}
               >
                 <svg className={`h-4 w-4 transition-transform ${pv.liked ? "scale-110" : ""}`} viewBox="0 0 24 24" fill={pv.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z" /></svg>
                 <span className="text-[10px] font-semibold">{pv.likeCount}</span>

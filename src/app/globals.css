@@ -6,6 +6,19 @@
   --background: #09090B;
   --foreground: #FFFFFF;
   --border: #27272A;
+
+  /* Cycle 42 — Standardized color harmony */
+  --xp: #F59E0B;           /* amber/gold — XP & rewards */
+  --xp-glow: rgba(245,158,11,0.25);
+  --pro: #3B82F6;          /* electric cyan/blue — Pro perks */
+  --pro-violet: #8B5CF6;
+  --pro-gradient: linear-gradient(135deg, #3B82F6, #8B5CF6);
+  --live: #10B981;         /* emerald green — live pulses & activity */
+  --live-glow: rgba(16,185,129,0.25);
+  --glass: rgba(255,255,255,0.06);
+  --glass-border: rgba(255,255,255,0.10);
+  --glass-hover: rgba(255,255,255,0.12);
+  --text-muted: #94A3B8;
 }
 
 * {
@@ -113,4 +126,31 @@ body.nav-hidden .social-sticky-top { top: 0 !important; }
   .fixed.bottom-24 {
     bottom: 24px !important;
   }
+}
+
+/* Cycle 42 — Active state & focus polish */
+button:focus-visible, [role="button"]:focus-visible {
+  outline: 2px solid var(--pro);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+button:active, [role="button"]:active {
+  transform: scale(0.97);
+}
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+}
+.glass:hover {
+  background: var(--glass-hover);
+  border-color: rgba(255,255,255,0.18);
+}
+.xp-glow {
+  box-shadow: 0 0 14px var(--xp-glow);
+}
+.pro-glow {
+  box-shadow: 0 0 14px rgba(59,130,246,0.35);
+}
+.live-glow {
+  box-shadow: 0 0 14px var(--live-glow);
 }
