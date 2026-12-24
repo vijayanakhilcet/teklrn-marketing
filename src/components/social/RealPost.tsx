@@ -361,13 +361,13 @@ export default function RealPost({
             <div className="mt-2 flex gap-2">
               <button
                 onClick={onAiChip}
-                className="flex-1 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+                className="flex-1 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-gray-300 hover:bg-white/10 hover:text-white transition-colors sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 <span>✨</span> Summarize
               </button>
               <button
                 onClick={onAiChip}
-                className="flex-1 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+                className="flex-1 flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-gray-300 hover:bg-white/10 hover:text-white transition-colors sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 <span>💬</span> Draft Reply
               </button>
@@ -378,13 +378,13 @@ export default function RealPost({
             <div className="mt-2 flex gap-2">
               <button
                 onClick={onAiChip}
-                className="flex-1 flex items-center gap-1.5 rounded-full bg-brand-blue px-3 py-1.5 text-xs text-white font-semibold hover:bg-brand-blueDark transition-colors"
+                className="flex-1 flex items-center gap-1.5 rounded-full bg-brand-blue px-2 py-1 text-[10px] text-white font-semibold hover:bg-brand-blueDark transition-colors sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 <span>✨</span> Summarize
               </button>
               <button
                 onClick={onAiChip}
-                className="flex-1 flex items-center gap-1.5 rounded-full bg-brand-blue px-3 py-1.5 text-xs text-white font-semibold hover:bg-brand-blueDark transition-colors"
+                className="flex-1 flex items-center gap-1.5 rounded-full bg-brand-blue px-2 py-1 text-[10px] text-white font-semibold hover:bg-brand-blueDark transition-colors sm:px-3 sm:py-1.5 sm:text-xs"
               >
                 <span>💬</span> Draft Reply
               </button>
