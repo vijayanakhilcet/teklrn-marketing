@@ -99,6 +99,7 @@ export default function RealPost({
 
   // Creator Profile Hover Card — Cycle 22
   const [hoverAuthor, setHoverAuthor] = useState<{ id: string; x: number; y: number; name: string; handle: string; isPro: boolean; topics: string | null } | null>(null);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
 
   function triggerLikeBurst() {
     const now = Date.now();
@@ -425,6 +426,10 @@ export default function RealPost({
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-0.482-0.114-0.938-0.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.368-2.684m0 0a3 3 0 11-5.368 2.684zm0 9.316a3 3 0 105.368 2.684z" /></svg>
               Share
             </button>
+            <button onClick={() => setShareCardOpen(true)} aria-label="Share card" className="flex items-center gap-1.5 hover:text-amber-400 transition-all active:scale-110">
+              <span className="text-sm">📸</span>
+              <span className="text-[10px] font-bold text-amber-400/70">Share Card</span>
+            </button>
             {onShareEarn && (
               <button onClick={onShareEarn} aria-label="Share & earn" className="flex items-center gap-1.5 hover:text-amber-400 transition-all active:scale-110 text-amber-400/70">
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -693,6 +698,54 @@ export default function RealPost({
               </button>
             </div>
           )}
+      {shareCardOpen && (
+        <div className="fixed inset-0 z-[10002] bg-black/80 flex items-center justify-center p-4" onClick={() => setShareCardOpen(false)}>
+          <div className="w-full max-w-sm rounded-2xl bg-gray-900 border border-white/10 p-4 text-white" onClick={(e) => e.stopPropagation()}>
+            <div className="text-sm font-bold mb-2">📸 Share Card — Cycle 32</div>
+            <div className="rounded-xl overflow-hidden border border-white/10 bg-gradient-to-br from-brand-blue/20 to-purple-500/20 p-4 mb-3">
+              <div className="text-[10px] text-gray-400 mb-1">@{me.name} · {me.username ?? "user"}</div>
+              <p className="text-sm font-semibold line-clamp-4">{pv.body.slice(0, 220)}</p>
+              {pv.topic && <div className="mt-2 text-[10px] text-brand-blue font-bold">#{pv.topic.slice(0, 20)}</div>}
+              <div className="mt-3 text-[10px] text-gray-500">Powered by Teklrn Social · teklrn.com/social</div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  try {
+                    const card = document.getElementById(`sc-${pv.id}`);
+                    if (!card) return;
+                    const canvas = document.createElement("canvas");
+                    canvas.width = 800; canvas.height = 1000;
+                    const ctx2 = canvas.getContext("2d");
+                    if (!ctx2) return;
+                    ctx2.fillStyle = "#0b0b0d"; ctx2.fillRect(0, 0, 800, 1000);
+                    ctx2.fillStyle = "#fff"; ctx2.font = "bold 40px sans-serif";
+                    ctx2.fillText(me.name.toUpperCase(), 40, 80);
+                    ctx2.fillStyle = "#9ca3af"; ctx2.font = "20px sans-serif";
+                    ctx2.fillText(`@${me.username ?? "user"}`, 40, 115);
+                    ctx2.fillStyle = "#e5e7eb"; ctx2.font = "28px sans-serif";
+                    const words = pv.body.split(" ").slice(0, 22);
+                    ctx2.fillText(words.join(" "), 40, 180);
+                    ctx2.fillStyle = "#3b82f6"; ctx2.fillText(`#${pv.topic ? pv.topic.slice(0, 24) : "teklrn"}`, 40, 960);
+                    ctx2.fillStyle = "#6b7280"; ctx2.font = "16px sans-serif";
+                    ctx2.fillText("teklrn.com/social", 40, 1000);
+                    canvas.toBlob((b) => { if (b) { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "teklrn-share-card.png"; a.click(); } }, "image/png");
+                  } catch { /* noop */ }
+                }}
+                className="flex-1 rounded-full bg-brand-blue text-white text-sm font-bold py-2 hover:bg-brand-blueDark transition-colors"
+              >
+                ⬇ Download
+              </button>
+              <button
+                onClick={() => { setShareCardOpen(false); onShare?.(); }}
+                className="flex-1 rounded-full bg-white/10 text-white text-sm font-bold py-2 hover:bg-white/20 transition-colors"
+              >
+                Share Link
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </article>
   );
 }
