@@ -77,7 +77,7 @@ const FEEDS: Feed[] = [
   { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCESLZhusAkFfsNsApnjF_Cg", topic: "Tech", outlet: "All-In Podcast", weight: 1.2, interview: true, maxItems: 2 },
   { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCvJJ_dzjViJCoLf5uKUTwoA", topic: "Tech", outlet: "CNBC Television", weight: 1.2, interview: true, maxItems: 2 },
   { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UCUMZ7gohGI9HcU9VNsr2FJQ", topic: "Tech", outlet: "Bloomberg Originals", weight: 1.2, interview: true, maxItems: 2 },
-  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UClnDI9xM1u0x6mPglPz5P6w", topic: "World", outlet: "DocuVault", weight: 1.3, maxItems: 5 },
+  { url: "https://www.youtube.com/feeds/videos.xml?channel_id=UClnDI2sdehVm1zm_LmUHsjQ", topic: "World", outlet: "DocuVault", weight: 1.3, maxItems: 5 },
   { url: "https://www.fifa.com/rss/fifa.xml", topic: "Sports", outlet: "FIFA", weight: 1.0 },
   { url: "https://www.polygon.com/rss/index.xml", topic: "Gaming", outlet: "Polygon", weight: 1.0 },
   { url: "https://www.ign.com/rss.xml", topic: "Gaming", outlet: "IGN", weight: 1.0 },
