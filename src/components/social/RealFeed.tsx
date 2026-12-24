@@ -254,6 +254,18 @@ export default function RealFeed() {
     }
   });
 
+  // Catch Me Up digest (Cycle 19)
+  const [showCatchMeUp, setShowCatchMeUp] = useState(false);
+  const [digestsUsedToday, setDigestsUsedToday] = useState(() => {
+    if (typeof window === "undefined") return 0;
+    try {
+      const raw = localStorage.getItem(`teklrn-catchmeup-${dayKey(new Date())}`);
+      return raw ? parseInt(raw, 10) || 0 : 0;
+    } catch {
+      return 0;
+    }
+  });
+
   function pushNotification(icon: string, text: string) {
     setNotifications((prev) => {
       const next = [{ id: `${Date.now()}`, icon, text, time: "just now" }, ...prev].slice(0, 10);
@@ -833,6 +845,30 @@ export default function RealFeed() {
     commentBtn?.click();
   }
 
+  function jumpToPost(id: string) {
+    const postEl = document.querySelector(`[data-post-id="${id}"]`);
+    if (postEl) {
+      postEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  async function openCheckout() {
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ plan: "pro" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (json.url) window.location.href = json.url;
+    } catch {
+      /* checkout unavailable — Stripe not configured */
+    }
+  }
+
   async function onShare(pv: PostView) {
     const url = typeof window !== "undefined" ? window.location.href : "https://teklrn.com/social";
     const text = pv.body.slice(0, 120);
@@ -950,6 +986,10 @@ export default function RealFeed() {
       if (p.likeCount >= threshold) ids.add(p.id);
     });
     return ids;
+  }, [feed]);
+
+  const trending = useMemo(() => {
+    return [...feed].sort((a, b) => b.likeCount - a.likeCount).slice(0, 5);
   }, [feed]);
 
   const storyAuthors = useMemo(() => {
@@ -1306,6 +1346,23 @@ export default function RealFeed() {
                 <span className="flame-pulse">🔥</span>
                 {engagement.streak}
               </span>
+              <button
+                onClick={() => {
+                  const next = (digestsUsedToday || 0) + 1;
+                  setDigestsUsedToday(next);
+                  try { localStorage.setItem(`teklrn-catchmeup-${dayKey(new Date())}`, String(next)); } catch {}
+                  setShowCatchMeUp(true);
+                }}
+                className={`flex items-center gap-1 text-xs font-bold ${digestsUsedToday >= 1 && !pro ? "border-white/10 bg-white/5 text-gray-300" : "border-amber-500/40 bg-amber-500/20 text-amber-300 hover:bg-amber-500/40 transition-colors"} rounded-full px-2.5 py-1.5 ${digestsUsedToday >= 1 && !pro ? "cursor-not-allowed opacity-70" : "cursor-pointer"}`}
+                title={digestsUsedToday >= 1 && !pro ? "1 free digest used — upgrade to Pro for unlimited" : "Catch up on top stories in 30s"}
+                disabled={digestsUsedToday >= 1 && !pro}
+              >
+                <span className="text-[11px]">⚡</span>
+                <span className="text-[11px] font-bold">Catch Me Up</span>
+                {digestsUsedToday >= 1 && !pro && (
+                  <span className="text-[10px] text-gray-500 ml-1">Pro</span>
+                )}
+              </button>
               <span
                 className="flex items-center gap-2 text-xs text-gray-300 border border-white/10 rounded-full px-2.5 py-1.5"
                 title={`${levelInfo.title} · ${levelInfo.progress}/100 XP to next level`}
@@ -2114,6 +2171,43 @@ export default function RealFeed() {
             );
           })}
         </nav>
+      )}
+
+      {/* Catch Me Up digest modal — Cycle 19 */}
+      {showCatchMeUp && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4" onClick={() => setShowCatchMeUp(false)}>
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+          <div className="relative w-full max-w-lg rounded-2xl bg-gray-900 border border-white/10 p-6 shadow-2xl text-white" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setShowCatchMeUp(false)} className="absolute top-4 right-4 p-2 rounded-lg hover:bg-white/10">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+            <h3 className="text-lg font-bold mb-2">⚡ Catch Me Up in 30s</h3>
+            <p className="text-xs text-gray-400 mb-4">The top stories right now — tech, AI, space, breaking.</p>
+            <div className="space-y-3 mb-4">
+              {trending.slice(0, 5).map((post) => (
+                <div key={post.id} className="flex gap-2" onClick={() => { setShowCatchMeUp(false); jumpToPost(post.id); }}>
+                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-white/10 overflow-hidden flex items-center justify-center">
+                    <img src={post.img || "https://picsum.photos/40/40"} alt="" className="w-full h-full object-cover" loading="lazy" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs text-gray-300 truncate">{post.topic}</div>
+                    <div className="text-sm text-white truncate font-medium">{post.body.slice(0, 90)}</div>
+                    <div className="flex items-center gap-1 text-[10px] text-gray-500 mt-1">
+                      <span>{post.likeCount}</span> <span className="flame-pulse">🔥</span>
+                    </div>
+                  </div>
+                  <div className="text-[10px] text-brand-blue text-right">Go →</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 border-t border-white/10 pt-3 flex items-center justify-between">
+              <span className="text-[10px] text-gray-500">{digestsUsedToday >= 1 && !pro ? "Daily digest used" : "1 free digest today"}</span>
+              {!pro && (
+                <button onClick={openCheckout} className="text-amber-400 text-xs font-bold hover:text-amber-300">Upgrade Pro for unlimited digests</button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
