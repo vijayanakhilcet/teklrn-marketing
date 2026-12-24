@@ -1062,6 +1062,16 @@ export const brandPosters: BrandPoster[] = [
     topic: "World",
     hashtags: ["#Documentary", "#Biography", "#History", "#FamousPeople"],
   },
+  {
+    name: "History Channel",
+    handle: "historychannel",
+    from: "#8b5cf6",
+    to: "#6d28d9",
+    verified: true,
+    logo: "https://www.google.com/s2/favicons?domain=youtube.com&sz=64",
+    topic: "World",
+    hashtags: ["#History", "#Documentary", "#WWII", "#Ancient"],
+  },
 ];
 
 // Community poster personas (bots) that surface the events.
