@@ -49,6 +49,7 @@ export default function RealPost({
   const [draft, setDraft] = useState("");
   const [comments, setComments] = useState<CommentView[] | null>(null);
   const [heartBurst, setHeartBurst] = useState(false);
+  const [showInsights, setShowInsights] = useState(false);
   const outletRef = useRef<HTMLDivElement>(null);
   const lastTapRef = useRef(0);
   const burstTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -189,6 +190,10 @@ export default function RealPost({
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M21 15a4 4 0 01-4 4H7l-4 3V7a4 4 0 014-4h10a4 4 0 014 4v8z" /></svg>
               {pv.commentCount}
             </button>
+            <button onClick={() => setShowInsights(true)} className="flex items-center gap-1.5 hover:text-brand-blue transition-colors text-gray-500">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+              Insights
+            </button>
             <button onClick={onRepost} className={`flex items-center gap-1.5 transition-colors ${pv.reposted ? "text-green-500" : "hover:text-green-500"}`}>
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M17 1l4 4-4 4M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4m14 2v2a4 4 0 01-4 4H3" /></svg>
               {pv.repostCount}
@@ -251,6 +256,50 @@ export default function RealPost({
           )}
         </div>
       </div>
+      {showInsights && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setShowInsights(false)}>
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+          <div className="relative w-full max-w-md rounded-2xl bg-gray-900 border border-white/10 p-6 shadow-2xl text-white" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => setShowInsights(false)} className="absolute top-4 right-4 p-2 rounded-lg hover:bg-white/10 transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            <h3 className="text-lg font-bold mb-4">📊 Post Insights</h3>
+            <div className="space-y-4">
+              <div className="rounded-xl bg-white/5 border border-white/10 p-4">
+                <div className="text-2xl font-bold text-brand-blue">{(pv.likeCount || 0) * 3 + (pv.repostCount || 0) * 5 + (pv.commentCount || 0) * 8}</div>
+                <div className="text-xs text-gray-400 mt-1">Total Impressions</div>
+              </div>
+              <div className="relative">
+                <div className="space-y-2 blur-sm select-none pointer-events-none">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-400">Audience Demographics</span>
+                    <span className="text-white font-medium">68% Developers, 22% Designers</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-400">Link Clicks</span>
+                    <span className="text-white font-medium">142 clicks</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-400">Virality Score</span>
+                    <span className="text-white font-medium">8.7 / 10</span>
+                  </div>
+                </div>
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-900/60 backdrop-blur-sm rounded-xl">
+                  <div className="text-2xl mb-2">🔒</div>
+                  <p className="text-sm text-gray-300 text-center px-4">
+                    Unlock Full Post Analytics with Teklrn Social Pro — $10/mo
+                  </p>
+                  <button className="mt-3 px-4 py-2 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-black font-semibold text-sm hover:opacity-90 transition-opacity">
+                    Upgrade to Pro
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </article>
   );
 }
