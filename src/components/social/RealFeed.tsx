@@ -229,6 +229,8 @@ export default function RealFeed() {
   const [hasSeenProNudge, setHasSeenProNudge] = useState(false);
   const [isAnnual, setIsAnnual] = useState(true);
   const [showCoachmark, setShowCoachmark] = useState(false);
+  const [showCmdPalette, setShowCmdPalette] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
   const [topicFilter, setTopicFilter] = useState<string | null>(null);
   const unreadCount = 3;
   const [interests, setInterests] = useState<string[]>(loadInterests);
@@ -1076,6 +1078,28 @@ export default function RealFeed() {
       window.removeEventListener("keydown", dismiss);
     };
   }, [user, engagement.xp, engagement.counts.reads]);
+
+  // Cycle 46: Command palette keyboard triggers (Cmd/Ctrl+K, /, Esc).
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handler = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setShowCmdPalette((v) => !v);
+        setCmdQuery("");
+      } else if (e.key === "/" && !showCmdPalette) {
+        e.preventDefault();
+        setShowCmdPalette(true);
+        setCmdQuery("");
+      } else if (e.key === "Escape") {
+        setShowCmdPalette(false);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [showCmdPalette]);
 
   // Leaderboard: seeded curators plus the current user, ranked by XP.
   const seedCurators = [
@@ -2326,6 +2350,78 @@ export default function RealFeed() {
       )}
 
       {showAuth && <AuthModal initialMode={authMode} onClose={() => setShowAuth(false)} />}
+
+      {/* Cycle 46 — Command palette */}
+      {showCmdPalette && (
+        <div className="fixed inset-0 z-[10005] flex items-start justify-center p-4 pt-24 bg-black/60 backdrop-blur-sm" onClick={() => setShowCmdPalette(false)}>
+          <div className="w-full max-w-lg rounded-2xl bg-gray-900 border border-white/10 shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <input
+              autoFocus
+              value={cmdQuery}
+              onChange={(e) => { setCmdQuery(e.target.value); }}
+              placeholder="Search posts, jump to #AI, #Dev, #Videos, or run actions..."
+              className="w-full px-4 py-3 bg-transparent border-b border-white/10 text-white placeholder-gray-500 focus:outline-none"
+            />
+            <div className="max-h-80 overflow-y-auto p-2">
+              {/* Quick actions */}
+              {cmdQuery === "" && (
+                <>
+                  <div className="text-[10px] font-bold text-gray-500 px-2 py-1 uppercase tracking-wider">Quick actions</div>
+                  {[
+                    { label: "✨ Open 2026 Wrapped", action: () => { setShowCatchMeUp(true); } },
+                    { label: "🎯 View Daily Quests", action: () => { } },
+                    { label: "⭐ Upgrade Pro", action: () => { } },
+                  ].map((a) => (
+                    <button
+                      key={a.label}
+                      onClick={() => { a.action(); setShowCmdPalette(false); }}
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-white/5 text-sm text-white flex items-center gap-2"
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                  <div className="text-[10px] font-bold text-gray-500 px-2 py-1 mt-2 uppercase tracking-wider">Jump to</div>
+                  {["#AI", "#Dev", "#Videos", "#Startup", "#Design"].map((h) => (
+                    <button
+                      key={h}
+                      onClick={() => { setTopicFilter(h.slice(1)); setShowCmdPalette(false); }}
+                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-white/5 text-sm text-brand-blue font-semibold"
+                    >
+                      {h}
+                    </button>
+                  ))}
+                </>
+              )}
+              {/* Search results */}
+              {cmdQuery.trim() !== "" && (
+                <>
+                  <div className="text-[10px] font-bold text-gray-500 px-2 py-1 uppercase tracking-wider">Posts</div>
+                  {feed
+                    .filter((p) => p.body.toLowerCase().includes(cmdQuery.toLowerCase()) || p.topic.toLowerCase().includes(cmdQuery.toLowerCase()))
+                    .slice(0, 8)
+                    .map((p) => (
+                      <button
+                        key={p.id}
+                        onClick={() => {
+                          jumpToPost(p.id);
+                          setShowCmdPalette(false);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-white/5 text-sm text-white truncate"
+                      >
+                        <span className="text-brand-blue font-bold mr-2">#{p.topic.slice(0, 14)}</span>
+                        {p.body.slice(0, 60)}
+                      </button>
+                    ))}
+                </>
+              )}
+            </div>
+            <div className="border-t border-white/10 px-3 py-1.5 text-[10px] text-gray-500 flex items-center justify-between">
+              <span>↑↓ navigate · Enter select · Esc close</span>
+              <span>⌘K / / to open</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cycle 44 — First-15-seconds coachmark for brand-new guests */}
       {showCoachmark && (
