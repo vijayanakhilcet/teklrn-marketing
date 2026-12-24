@@ -1859,7 +1859,7 @@ export default function RealFeed() {
                 </VideoProvider>
                 {/* Explicit-height sentinel (never collapses to 0px) so the
                     IntersectionObserver always has a target to observe. */}
-                <div ref={sentinelRef} className="min-h-[20px] h-[20px] w-full" />
+                <div ref={sentinelRef} onMouseEnter={() => { if (!loadingMore) void fetchMore(); }} className="min-h-[20px] h-[20px] w-full" />
               </div>
             )}
           </div>
