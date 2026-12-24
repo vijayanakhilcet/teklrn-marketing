@@ -1565,7 +1565,7 @@ export default function RealFeed() {
               <h1 className="text-white font-bold text-lg leading-tight">Home</h1>
               <p className="text-gray-500 text-xs">Real people, real discussions</p>
             </div>
-            <div className={`flex flex-wrap items-center gap-1.5 ${compactHeader ? "mt-1" : "mt-2 max-sm:mt-1"}`}>
+            <div className={`flex flex-wrap items-center gap-1.5 ${compactHeader ? "max-sm:hidden max-sm:mt-0 mt-1" : "mt-2 max-sm:mt-1"}`}>
               <button
                 onClick={() => setShowInterests((s) => !s)}
                 className="flex items-center gap-1.5 text-xs max-sm:text-[11px] font-medium text-brand-blue hover:text-brand-blue border border-brand-blue/30 rounded-full px-2.5 py-1 max-sm:px-2 max-sm:py-0.5 transition-colors"
