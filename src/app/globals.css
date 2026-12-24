@@ -128,7 +128,15 @@ body.nav-hidden .social-sticky-top { top: 0 !important; }
   }
 }
 
-/* Cycle 42 — Active state & focus polish */
+/* Cycle 51 — Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 button:focus-visible, [role="button"]:focus-visible {
   outline: 2px solid var(--pro);
   outline-offset: 2px;
