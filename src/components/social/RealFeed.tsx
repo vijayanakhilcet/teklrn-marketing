@@ -212,6 +212,7 @@ export default function RealFeed() {
   const [pageCursor, setPageCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [focusedIdx, setFocusedIdx] = useState(-1);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
   const [scrollOffset, setScrollOffset] = useState(0);
 
@@ -246,7 +247,8 @@ export default function RealFeed() {
   const handlersRef = useRef<{
     onLike: (pv: PostView) => void;
     onBookmark: (pv: PostView) => void;
-  }>({ onLike: () => {}, onBookmark: () => {} });
+    onToggleComments: (pv: PostView) => void;
+  }>({ onLike: () => {}, onBookmark: () => {}, onToggleComments: () => {} });
   useEffect(() => {
     feedStateRef.current = feed;
   }, [feed]);
@@ -650,6 +652,12 @@ export default function RealFeed() {
     else showToast("Removed from Saved");
   }
 
+  function onToggleComments(pv: PostView) {
+    const postEl = document.querySelector(`[data-post-id="${pv.id}"]`);
+    const commentBtn = postEl?.querySelector('button[aria-label="Comment"]') as HTMLButtonElement | null;
+    commentBtn?.click();
+  }
+
   async function onShare(pv: PostView) {
     const url = typeof window !== "undefined" ? window.location.href : "https://teklrn.com/social";
     const text = pv.body.slice(0, 120);
@@ -812,7 +820,7 @@ export default function RealFeed() {
 
   useEffect(() => {
     windowedRef.current = windowedFeed;
-    handlersRef.current = { onLike, onBookmark };
+    handlersRef.current = { onLike, onBookmark, onToggleComments };
   });
 
   // Keep the keyboard focus index inside the current virtual window.
@@ -925,6 +933,13 @@ export default function RealFeed() {
         void handlersRef.current.onLike(list[focusedIdx]);
       } else if (e.key === "b" && focusedIdx >= 0 && list[focusedIdx]) {
         handlersRef.current.onBookmark(list[focusedIdx]);
+      } else if (e.key === "c" && focusedIdx >= 0 && list[focusedIdx]) {
+        handlersRef.current.onToggleComments(list[focusedIdx]);
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShowShortcuts(true);
+      } else if (e.key === "Escape") {
+        setShowShortcuts(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1113,7 +1128,13 @@ export default function RealFeed() {
                 </button>
               )}
               <span className="ml-auto hidden sm:block text-[11px] text-gray-600">
-                j / k move · l like · b save
+                j / k move · l like · b save{" "}
+                <span
+                  onClick={() => setShowShortcuts(true)}
+                  className="ml-1 inline-flex cursor-pointer items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/10 border border-white/10 text-white text-[10px] font-mono hover:bg-white/20 transition-colors"
+                >
+                  ?
+                </span>
               </span>
             </div>
             <div
@@ -1349,6 +1370,7 @@ export default function RealFeed() {
                             onLike={() => onLike(pv)}
                             onRepost={() => onRepost(pv)}
                             onComment={(body) => onComment(pv, body)}
+                            onToggleComments={() => onToggleComments(pv)}
                             onFollow={() => onFollow(pv.author?.id ?? "")}
                             onBookmark={() => onBookmark(pv)}
                             onShare={() => onShare(pv)}
@@ -1520,6 +1542,57 @@ export default function RealFeed() {
       )}
 
       {showAuth && <AuthModal initialMode={authMode} onClose={() => setShowAuth(false)} />}
+
+      {showShortcuts && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if ((e.target as HTMLElement).getAttribute("data-backdrop") === "true") setShowShortcuts(false);
+          }}
+        >
+          <div className="backdrop-blur-sm bg-white/5 border border-white/10 rounded-2xl p-6 shadow-2xl max-w-lg w-full text-white animate-in fade-in slide-in-from-top-4 duration-300">
+            <button
+              onClick={() => setShowShortcuts(false)}
+              className="absolute top-4 right-4 p-2 rounded-lg hover:bg-white/10 transition-colors"
+              aria-label="Close shortcuts"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            <div className="space-y-5">
+              <h2 className="text-2xl font-bold tracking-tight">Keyboard Shortcuts</h2>
+              <div className="space-y-3">
+                {[
+                  { keys: "j / k", label: "Move between posts" },
+                  { keys: "l", label: "Like post" },
+                  { keys: "b", label: "Bookmark post" },
+                  { keys: "c", label: "Open comments" },
+                  { keys: "/", label: "Search" },
+                  { keys: "?", label: "Show this help" },
+                ].map((s, i) => (
+                  <div key={i} className="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs font-mono text-brand-blue flex items-center justify-center rounded bg-white/10 border border-white/10 px-2 py-1 uppercase tracking-tighter text-[10px]">
+                        {s.keys}
+                      </span>
+                      <span className="text-gray-300 text-sm">{s.label}</span>
+                    </div>
+                    <svg className="w-3 h-3 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 text-center mt-2">
+                Dismiss with Esc, backdrop click, or press {"?"} again
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

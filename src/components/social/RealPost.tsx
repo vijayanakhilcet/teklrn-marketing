@@ -28,6 +28,7 @@ export default function RealPost({
   onBookmark,
   onShare,
   onReport,
+  onToggleComments,
 }: {
   pv: PostView;
   me: Profile;
@@ -42,6 +43,7 @@ export default function RealPost({
   onBookmark?: () => void;
   onShare?: () => void;
   onReport?: () => void;
+  onToggleComments?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -183,7 +185,7 @@ export default function RealPost({
           </div>
 
           <div className="flex items-center justify-between mt-3 gap-2 text-gray-500 text-sm">
-            <button onClick={toggleComments} className="flex items-center gap-1.5 hover:text-brand-blue transition-colors">
+            <button onClick={() => { toggleComments(); onToggleComments?.(); }} className="flex items-center gap-1.5 hover:text-brand-blue transition-colors">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M21 15a4 4 0 01-4 4H7l-4 3V7a4 4 0 014-4h10a4 4 0 014 4v8z" /></svg>
               {pv.commentCount}
             </button>
