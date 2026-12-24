@@ -237,6 +237,7 @@ export default function RealFeed() {
   const [folderPickTarget, setFolderPickTarget] = useState<PostView | null>(null);
   const [showFolderPicker, setShowFolderPicker] = useState(false);
   const [compactHeader, setCompactHeader] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
   const unreadCount = 3;
   const [interests, setInterests] = useState<string[]>(loadInterests);
   const [activeKey, setActiveKey] = useState<string>(cacheKeyFor(loadInterests()));
@@ -1099,6 +1100,20 @@ export default function RealFeed() {
     return () => mq.removeEventListener("change", update);
   }, []);
 
+  // Cycle 56: online / offline detection for resilience banner.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOnline(navigator.onLine);
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+
   // Cycle 53: open notification drawer clears unread badge.
   useEffect(() => {
     if (showNotifications && notifUnread > 0) {
@@ -1524,6 +1539,13 @@ export default function RealFeed() {
 
         {/* Feed. NOTE: no overflow-hidden here — it breaks position:sticky
             for the header inside (creates its own scroll container). */}
+        {!isOnline && (
+          <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[10005] flex justify-center w-full max-w-xs px-3" style={{ top: "64px" }}>
+            <div className="bg-amber-900/90 border border-amber-500/40 rounded-full px-4 py-2 shadow-2xl backdrop-blur animate-in fade-in slide-in-from-top-2 duration-300">
+              <span className="text-xs font-bold text-amber-200 flex items-center gap-1">⚠ Offline — cached feed</span>
+            </div>
+          </div>
+        )}
         <main className="border border-white/10 rounded-2xl bg-[#0b0b0d]">
             {/* Holiday & Year-End 2x XP Sprint — Cycle 25 */}
             {(() => {
