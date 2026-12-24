@@ -84,7 +84,7 @@ function DemoFeed() {
     if (!missing.length) return;
     missing.forEach((q) => {
       resolveImage(q).then((url) => {
-        if (alive) setImages((prev) => (prev[q] ? prev : { ...prev, [q]: url }));
+        if (alive && url) setImages((prev) => (prev[q] ? prev : { ...prev, [q]: url }));
       });
     });
     return () => {

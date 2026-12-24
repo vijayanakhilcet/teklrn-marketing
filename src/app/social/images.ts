@@ -60,8 +60,9 @@ export function upgradeImageUrl(url: string): string {
 }
 
 // Resolve a real news image for a topic using Wikimedia Commons (free, no key,
-// CORS-enabled). Cached in memory + localStorage; falls back to a stock photo.
-export async function resolveImage(topic: string): Promise<string> {
+// CORS-enabled). Returns null when no image is found — never falls back to
+// picsum or any other placeholder.
+export async function resolveImage(topic: string): Promise<string | null> {
   try {
     const q = encodeURIComponent(topic);
     const url =
@@ -79,8 +80,7 @@ export async function resolveImage(topic: string): Promise<string> {
   } catch {
     // fall through
   }
-  const seed = encodeURIComponent(topic);
-  return `https://picsum.photos/seed/${seed}/1920/1080`;
+  return null;
 }
 
 // High-resolution fallback stock images per topic (no API key required).
@@ -154,20 +154,19 @@ const STOCK_IMAGES: Record<string, string[]> = {
 };
 
 // Deterministic high-resolution (>=1920px longest edge) image URL for a post
-// topic/title. Uses the curated per-topic Unsplash set (upgraded to w=1920) or
-// a topic/title-seeded picsum fallback. Never a keyword/placeholder.
+// topic. Uses Pixabay only — returns null when no image is found, never a
+// picsum or placeholder fallback.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function postImageUrl(topic: string, title?: string): Promise<string> {
+export async function postImageUrl(topic: string, title?: string): Promise<string | null> {
   const imgs = await fetchPixabayImages(topic, 3);
   if (imgs.length > 0) return imgs[0];
   // broaden: try the first word only
   const broad = topic.split(/\s+/)[0];
   if (broad && broad !== topic) {
-    const imgs2 = await fetchPixabayImages(broad, 1);
+    const imgs2 = await fetchPixabayImages(broad, 3);
     if (imgs2.length > 0) return imgs2[0];
   }
-  const seed = encodeURIComponent(`${topic}|${title ?? ""}`);
-  return `https://picsum.photos/seed/${seed}/1920/1080`;
+  return null;
 }
 
 // Pexels API (requires NEXT_PUBLIC_PEXELS_API_KEY env var).
@@ -236,7 +235,7 @@ export async function fetchMediaForTopic(topic: string, eventTitle?: string): Pr
   if (images.length === 0) {
     try {
       const wikiImg = await resolveImage(query);
-      images.push(wikiImg);
+      if (wikiImg) images.push(wikiImg);
     } catch {
       /* ignore */
     }
