@@ -211,9 +211,9 @@ export async function fetchPixabayImages(query: string, perPage = 3): Promise<st
   }
 }
 
-// Fetch images for a topic. Tries Pexels/Pixabay first, falls back to
-// Wikimedia + stock URLs. Always returns at least one image, never a video:
-// videos are only attached by the caller from the post's own source.
+// Fetch images for a topic. Tries Pexels/Pixabay first, then Wikimedia.
+// Returns only real API results — never picsum or hardcoded fallbacks.
+// Callers handle the empty case (e.g. skip the image or use a default).
 export interface MediaResult {
   images: string[];
 }
@@ -232,13 +232,6 @@ export async function fetchMediaForTopic(topic: string, eventTitle?: string): Pr
     images.push(...pixabayImgs);
   }
 
-  // Curated high-res stock images per topic — picsum (always available,
-  // deterministic per topic/title) since the Unsplash photo IDs were 404.
-  const stock = [0, 1, 2].map((i) =>
-    `https://picsum.photos/seed/${encodeURIComponent(`${topic}|${i}`)}/1920/1080`
-  );
-  images.push(...stock);
-
   // Fallback: Wikimedia Commons for images
   if (images.length === 0) {
     try {
@@ -249,14 +242,9 @@ export async function fetchMediaForTopic(topic: string, eventTitle?: string): Pr
     }
   }
 
-  // Final fallback: topic-seeded picsum stock images
-  if (images.length === 0) {
-    images.push(`https://picsum.photos/seed/${encodeURIComponent(topic)}/${encodeURIComponent(eventTitle ?? "")}/1600/900`);
-  }
-
   // Deduplicate, keep high-resolution only, cap images
   const uniqueImages = images.filter((img, idx, arr) => arr.indexOf(img) === idx).slice(0, 4);
   const hires = uniqueImages.filter(isHighResImage);
   if (hires.length > 0) return { images: hires };
-  return { images: [0, 1, 2, 3].map((i) => `https://picsum.photos/seed/${encodeURIComponent(`${topic}|${i}`)}/1920/1080`) };
+  return { images: [] };
 }

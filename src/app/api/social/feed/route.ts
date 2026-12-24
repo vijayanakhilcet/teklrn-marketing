@@ -13,7 +13,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from("posts")
-      .select("*, profiles:author(id, name, username, from_color, to_color, interests)")
+      .select("*, img_url, profiles:author(id, name, username, from_color, to_color, interests)")
       .order("created_at", { ascending: false })
       .limit(100);
 

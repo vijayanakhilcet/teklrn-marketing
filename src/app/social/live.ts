@@ -996,12 +996,10 @@ async function toPost(item: Item): Promise<PostView> {
   const hashtags = [guestTag, ...(brandPoster?.hashtags ?? [])].filter(Boolean).slice(0, 3).join(" ");
   const body = item.desc && item.desc.length > 40 ? `${item.title}\n\n${item.desc}\n\n${hashtags}` : `${item.title}\n\n${hashtags}`;
 
-  // Images: always use the topic resolver (curated Unsplash stock images per
-  // topic — always high-resolution, always topic-related, never 404s).
-  // YouTube/thumbnails are intentionally NOT used as post images: maxresdefault
-  // doesn't exist for most videos and thumb paths break constantly.
+  // Images: always use the topic resolver (Pixabay/Wikimedia only — no picsum,
+  // no generic stock). If no image is found, the post renders without one.
   const media = await fetchMediaForTopic(item.topic, item.title);
-  const images: string[] = media.images.length > 0 ? media.images : [`https://picsum.photos/seed/${item.topic}-${hash(item.title)}/1600/900`];
+  const images: string[] = media.images.length > 0 ? media.images : [];
 
   const video = item.videoEmbed ?? undefined;
 
