@@ -228,6 +228,7 @@ export default function RealFeed() {
   const [me, setMe] = useState<Profile | null>(null);
   const [hasSeenProNudge, setHasSeenProNudge] = useState(false);
   const [isAnnual, setIsAnnual] = useState(true);
+  const [showCoachmark, setShowCoachmark] = useState(false);
   const [topicFilter, setTopicFilter] = useState<string | null>(null);
   const unreadCount = 3;
   const [interests, setInterests] = useState<string[]>(loadInterests);
@@ -1056,6 +1057,25 @@ export default function RealFeed() {
       showToast("🚀 You hit Level 2! Unlock unlimited AI Copilot + analytics with Pro — 20% off annual.");
     }
   }, [levelInfo.level]);
+
+  // Cycle 44: First-15-seconds coachmark for brand-new guests.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const already = localStorage.getItem("teklrn-onboarded");
+    if (!user && !already && engagement.xp === 0 && engagement.counts.reads === 0) {
+      setShowCoachmark(true);
+    }
+    const dismiss = () => {
+      setShowCoachmark(false);
+      try { localStorage.setItem("teklrn-onboarded", "1"); } catch {}
+    };
+    window.addEventListener("click", dismiss, { once: true, passive: true });
+    window.addEventListener("keydown", dismiss, { once: true, passive: true });
+    return () => {
+      window.removeEventListener("click", dismiss);
+      window.removeEventListener("keydown", dismiss);
+    };
+  }, [user, engagement.xp, engagement.counts.reads]);
 
   // Leaderboard: seeded curators plus the current user, ranked by XP.
   const seedCurators = [
@@ -2285,6 +2305,27 @@ export default function RealFeed() {
       )}
 
       {showAuth && <AuthModal initialMode={authMode} onClose={() => setShowAuth(false)} />}
+
+      {/* Cycle 44 — First-15-seconds coachmark for brand-new guests */}
+      {showCoachmark && (
+        <div className="fixed inset-0 z-[10003] flex items-center justify-center p-4 pointer-events-none">
+          <div className="pointer-events-auto w-full max-w-lg rounded-2xl bg-gradient-to-br from-brand-blue/90 via-pro-violet/90 to-brand-blue/90 border border-brand-blue/40 p-5 shadow-2xl text-white animate-in fade-in slide-in-from-top-4 duration-300">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-2xl">🎯</span>
+              <span className="text-sm font-bold text-amber-200">First XP — unlocked!</span>
+            </div>
+            <p className="text-xs text-gray-200 mb-3 leading-relaxed">
+              Tap <span className="font-bold text-white">❤️</span> on any post, or press <span className="font-bold text-white">L</span>, to earn your first <span className="text-amber-400 font-bold">+20 XP</span> — it is <span className="font-bold text-white">2x Holiday Sprint</span> right now!
+            </p>
+            <button
+              onClick={() => { setShowCoachmark(false); try { localStorage.setItem("teklrn-onboarded", "1"); } catch {} }}
+              className="w-full rounded-full bg-white text-black text-xs font-bold py-2 hover:bg-amber-100 transition-colors"
+            >
+              Got it — lets go ⚡
+            </button>
+          </div>
+        </div>
+      )}
 
       {showShortcuts && (
         <div
