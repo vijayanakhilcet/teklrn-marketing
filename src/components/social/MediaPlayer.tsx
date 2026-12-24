@@ -273,8 +273,8 @@ export default function MediaPlayer({ src, className }: MediaPlayerProps) {
         : src.replace("www.youtube.com", "www.youtube-nocookie.com").replace("youtube.com", "youtube-nocookie.com");
       const sep = base.includes("?") ? "&" : "?";
       embedSrc = ytId
-        ? `${base}${sep}autoplay=0&controls=1&modestbranding=1&rel=0&showinfo=0&iv_load_policy=3&disablekb=0&fs=1&playsinline=1&loop=1&enablejsapi=1&mute=1&cc_load_policy=0&playlist=${ytId}`
-        : `${base}${sep}autoplay=0&controls=1&modestbranding=1&rel=0&showinfo=0&iv_load_policy=3&disablekb=0&fs=1&playsinline=1&loop=1&enablejsapi=1&mute=1`;
+        ? `${base}${sep}autoplay=0&controls=1&modestbranding=1&rel=0&showinfo=0&iv_load_policy=3&disablekb=0&fs=1&playsinline=1&loop=1&enablejsapi=1&mute=0&cc_load_policy=0&playlist=${ytId}`
+        : `${base}${sep}autoplay=0&controls=1&modestbranding=1&rel=0&showinfo=0&iv_load_policy=3&disablekb=0&fs=1&playsinline=1&loop=1&enablejsapi=1&mute=0`;
     } else if (isVimeo) {
       const sep = src.includes("?") ? "&" : "?";
       embedSrc = `${src}${sep}controls=1&loop=1&title=0&byline=0&portrait=0`;
