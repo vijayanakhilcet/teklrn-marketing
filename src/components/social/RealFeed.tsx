@@ -488,19 +488,21 @@ export default function RealFeed() {
     }
   }
 
-  function applyAward(action: Exclude<EngagementAction, "visit">) {
-    const res = award(engagementRef.current, action);
+  function applyAward(action: Exclude<EngagementAction, "visit">, multiplier: number = 1) {
+    const res = award(engagementRef.current, action, multiplier);
     engagementRef.current = res.state;
     setEngagement(res.state);
     return res;
   }
 
   function gain(action: Exclude<EngagementAction, "visit">, label?: string) {
-    const res = applyAward(action);
+    const isWeekend = [0, 6].includes(new Date().getDay());
+    const mult = isWeekend ? 2 : 1;
+    const res = applyAward(action, mult);
     if (res.leveledUp) {
-      showToast(`🎉 Level ${levelForXp(res.state.xp).level}! +${res.gained} XP`);
+      showToast(`🎉 Level ${levelForXp(res.state.xp).level}! +${res.gained} XP${mult > 1 ? " (2x Weekend!)" : ""}`);
     } else if (label) {
-      showToast(`+${res.gained} XP · ${label}`);
+      showToast(`+${res.gained} XP · ${label}${mult > 1 ? " (2x Weekend!)" : ""}`);
     }
     return res;
   }
@@ -1355,6 +1357,12 @@ export default function RealFeed() {
         {/* Feed. NOTE: no overflow-hidden here — it breaks position:sticky
             for the header inside (creates its own scroll container). */}
         <main className="border border-white/10 rounded-2xl bg-[#0b0b0d]">
+            {/* Weekend 2x XP Banner — Cycle 24 */}
+            {[0, 6].includes(new Date().getDay()) && (
+              <div className="px-4 py-2 bg-gradient-to-r from-amber-500/20 via-pink-500/20 to-amber-500/20 border-b border-amber-500/30 text-center">
+                <span className="text-xs font-bold text-amber-300">⚡ Weekend 2x XP Event — every action earns double XP!</span>
+              </div>
+            )}
 <div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl social-sticky">
             {/* Trending Ticker Bar — Cycle 23 */}
             {trending.length > 0 && (

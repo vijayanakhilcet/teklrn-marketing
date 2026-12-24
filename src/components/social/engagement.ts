@@ -135,9 +135,10 @@ export type AwardResult = {
 
 export function award(
   prev: EngagementState,
-  action: Exclude<EngagementAction, "visit">
+  action: Exclude<EngagementAction, "visit">,
+  multiplier: number = 1
 ): AwardResult {
-  const gained = XP_POINTS[action];
+  const gained = XP_POINTS[action] * multiplier;
   const countKey = COUNT_KEY[action];
   const oldLevel = levelForXp(prev.xp).level;
   const state: EngagementState = {
