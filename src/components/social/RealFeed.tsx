@@ -496,8 +496,10 @@ export default function RealFeed() {
   }
 
   function gain(action: Exclude<EngagementAction, "visit">, label?: string) {
-    const isWeekend = [0, 6].includes(new Date().getDay());
-    const mult = isWeekend ? 2 : 1;
+    const d = new Date();
+    const isHoliday = d.getMonth() === 11 && d.getDate() >= 20;
+    const isWeekend = [0, 6].includes(d.getDay());
+    const mult = (isHoliday || isWeekend) ? 2 : 1;
     const res = applyAward(action, mult);
     if (res.leveledUp) {
       showToast(`🎉 Level ${levelForXp(res.state.xp).level}! +${res.gained} XP${mult > 1 ? " (2x Weekend!)" : ""}`);
@@ -1357,12 +1359,32 @@ export default function RealFeed() {
         {/* Feed. NOTE: no overflow-hidden here — it breaks position:sticky
             for the header inside (creates its own scroll container). */}
         <main className="border border-white/10 rounded-2xl bg-[#0b0b0d]">
-            {/* Weekend 2x XP Banner — Cycle 24 */}
-            {[0, 6].includes(new Date().getDay()) && (
+            {/* Holiday & Year-End 2x XP Sprint — Cycle 25 */}
+            {(() => {
+              const d = new Date();
+              const isHoliday = d.getMonth() === 11 && d.getDate() >= 20;
+              const isWeekend = [0, 6].includes(d.getDay());
+              return isHoliday || isWeekend;
+            })() && (
               <div className="px-4 py-2 bg-gradient-to-r from-amber-500/20 via-pink-500/20 to-amber-500/20 border-b border-amber-500/30 text-center">
-                <span className="text-xs font-bold text-amber-300">⚡ Weekend 2x XP Event — every action earns double XP!</span>
+                <span className="text-xs font-bold text-amber-300">🎄 Holiday & Year-End 2x XP Sprint — Live Now · every action earns double XP!</span>
               </div>
             )}
+            {/* 2026 Tech & AI Wrapped card — Cycle 25 */}
+            <div className="px-4 py-3 border-b border-white/10 bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-pink-500/10">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs font-bold text-indigo-300">✨ 2026 Tech & AI Wrapped</div>
+                  <div className="text-[10px] text-gray-400 mt-0.5">Your year in tech — tap to see your highlights</div>
+                </div>
+                <button
+                  onClick={() => showToast("Wrapped — coming soon!")}
+                  className="rounded-full bg-indigo-500/20 border border-indigo-500/40 px-3 py-1 text-[10px] font-bold text-indigo-200 hover:bg-indigo-500/30 transition-colors"
+                >
+                  View
+                </button>
+              </div>
+            </div>
 <div className="px-4 py-3 border-b border-white/10 sticky top-20 sm:top-24 bg-[#0b0b0d]/95 backdrop-blur z-30 relative rounded-t-2xl social-sticky">
             {/* Trending Ticker Bar — Cycle 23 */}
             {trending.length > 0 && (
