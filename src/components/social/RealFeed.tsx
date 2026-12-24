@@ -203,6 +203,25 @@ function MiniPlayer() {
   );
 }
 
+function ScrollTop() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setShown(window.scrollY > 600);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  if (!shown) return null;
+  return (
+    <button
+      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      className="fixed bottom-4 md:bottom-12 right-4 z-[9000] rounded-full bg-brand-blue text-white px-3 py-2 text-xs font-bold shadow-xl hover:bg-brand-blueDark transition-colors"
+      aria-label="Scroll to top"
+    >
+      ↑ Top
+    </button>
+  );
+}
+
 export default function RealFeed() {
   const pro = usePro();
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -1891,6 +1910,7 @@ export default function RealFeed() {
             )}
           </div>
         </main>
+        <ScrollTop />
 
         {/* Right sidebar */}
         <aside className="hidden lg:block">
