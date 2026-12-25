@@ -13,6 +13,7 @@ export default function Carousel({ images, topic, className }: CarouselProps) {
   const [failed, setFailed] = useState<Set<number>>(new Set());
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
+  const [dragHintShown, setDragHintShown] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Stock fallback images per topic (matches src/app/social/images.ts STOCK_IMAGES keys)
@@ -49,6 +50,13 @@ export default function Carousel({ images, topic, className }: CarouselProps) {
     // advance to next image so we never show a broken frame
     setIndex((p) => (p + 1) % Math.max(images.length, 1));
   }, [index, images.length]);
+
+  // Hide drag hint after a few seconds so it doesn't linger
+  useEffect(() => {
+    if (images.length <= 1) { setDragHintShown(false); return; }
+    const t = setTimeout(() => setDragHintShown(false), 4000);
+    return () => clearTimeout(t);
+  }, [images.length]);
 
   // Handle touch swipe
   useEffect(() => {
@@ -115,39 +123,25 @@ export default function Carousel({ images, topic, className }: CarouselProps) {
         />
       </div>
 
-      {/* Next/Prev arrows */}
-      <button
-        onClick={prev}
-        className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white p-2 rounded-full transition-colors z-10"
-        aria-label="Previous"
-      >
-        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-        </svg>
-      </button>
-      <button
-        onClick={next}
-        className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white p-2 rounded-full transition-colors z-10"
-        aria-label="Next"
-      >
-        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-        </svg>
-      </button>
-
-      {/* Pagination dots */}
-      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
-        {images.map((_, i) => (
-          <button
-            key={i}
-            onClick={() => setIndex(i)}
-            className={`w-2 h-2 rounded-full transition-colors ${
-              index === i ? "bg-white" : "bg-white/40"
-            }`}
-            aria-label={`Slide ${i + 1}`}
-          />
-        ))}
-      </div>
+      {/* Creative drag/swipe hint (replaces dots + arrows) */}
+      {dragHintShown && (
+        <div
+          className="absolute inset-x-0 bottom-4 flex flex-col items-center justify-end gap-1 pointer-events-none z-10"
+          style={{ opacity: dragHintShown ? 1 : 0, transition: "opacity 600ms ease" }}
+        >
+          <div className="flex items-center gap-2 rounded-full bg-black/55 backdrop-blur px-3 py-1.5 border border-white/20">
+            <span className="text-[10px] font-bold text-white tracking-wide">Drag ← →</span>
+            <span className="w-2 h-2 rounded-full bg-brand-blue shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
+            <span className="text-[10px] text-gray-300">{images.length - 1} more images</span>
+          </div>
+          {/* Subtle grabber handle */}
+          <div className="flex gap-1.5">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="w-1 h-4 rounded-full bg-white/30 animate-bounce" style={{ animationDelay: `${i * 100}ms` }} />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
