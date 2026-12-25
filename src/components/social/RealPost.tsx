@@ -95,6 +95,10 @@ export default function RealPost({
       return [0, 0, 0];
     }
   });
+  const [pollExpanded, setPollExpanded] = useState<boolean>(() => pollVote !== null);
+  const [pollDismissed, setPollDismissed] = useState<boolean>(() => {
+    try { return localStorage.getItem(`teklrn-poll-dismissed-${pv.id}`) === "1"; } catch { return false; }
+  });
   const [reactedComments, setReactedComments] = useState<Set<string>>(() => new Set());
   const [postReactions, setPostReactions] = useState<Record<string, number>>({});
   const router = useRouter();
@@ -195,12 +199,23 @@ export default function RealPost({
   };
 
   const pollOptions = ((): string[] => {
+    // Only auto-generate a poll for ~1 in 7 posts (high-debate topics) or when
+    // the post explicitly carries a poll. Keeps the feed uncluttered.
+    const explicit = (pv as { poll?: string[] }).poll;
+    if (Array.isArray(explicit) && explicit.length > 0) return explicit;
     const topic = (pv.topic || "").toLowerCase();
+    const isDebateTopic = topic.includes("ai") || topic.includes("tech") || topic.includes("space") || topic.includes("crypto") || topic.includes("dev") || topic.includes("code");
+    if (!isDebateTopic) return [];
+    // Frequency cap: ~1 per 7 posts based on id hash
+    const id = String(pv.id ?? "");
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+    if (Math.abs(h) % 7 !== 0) return [];
     if (topic.includes("ai") || topic.includes("tech")) return ["AGI by 2027", "2030+", "Never"];
     if (topic.includes("space")) return ["Moon 2026", "Mars first", "2030+"];
     if (topic.includes("dev") || topic.includes("code")) return ["Rust", "Go", "TypeScript"];
     if (topic.includes("crypto")) return ["Bullish", "Bearish", "Sideways"];
-    return ["Yes", "No", "Maybe"];
+    return [];
   })();
 
   function onPollVote(idx: number) {
@@ -289,10 +304,18 @@ export default function RealPost({
             })}
           </p>
 
-          {/* Hot-Take Poll — Cycle 16 */}
-          {pollOptions.length > 0 && (
-            <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
-              <div className="text-xs font-bold text-white mb-2">🔥 Hot Take Poll</div>
+           {/* Hot-Take Poll — compact, collapsible */}
+           {pollOptions.length > 0 && !pollDismissed && (
+             pollExpanded || pollVote !== null ? (
+             <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
+               <div className="flex items-center justify-between mb-2">
+                 <div className="text-xs font-bold text-white">🔥 Hot Take Poll</div>
+                 <button
+                   onClick={() => { setPollDismissed(true); try { localStorage.setItem(`teklrn-poll-dismissed-${pv.id}`, "1"); } catch {} }}
+                   className="text-gray-500 hover:text-gray-300 text-xs px-1"
+                   aria-label="Dismiss poll"
+                 >×</button>
+               </div>
               <div className="space-y-2">
                 {pollOptions.map((opt, idx) => {
                   const total = pollCounts.reduce((a, b) => a + b, 0) || 1;
@@ -337,8 +360,16 @@ export default function RealPost({
                 </div>
               )}
             </div>
-          )}
-          {!isPro && aiUsesToday >= 2 && (
+             ) : (
+               <button
+                 onClick={() => setPollExpanded(true)}
+                 className="mt-3 inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] text-gray-300 hover:bg-white/10"
+               >
+                 📊 Hot Take: {pollOptions[0]} · {pollCounts.reduce((a, b) => a + b, 0)} votes ▾
+                 </button>
+              )
+            )}
+            {!isPro && aiUsesToday >= 2 && (
             <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
               <div className="flex items-start gap-3">
                 <div className="flex-shrink-0 text-2xl">💎</div>
