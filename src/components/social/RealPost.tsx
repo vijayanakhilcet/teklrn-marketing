@@ -96,6 +96,10 @@ export default function RealPost({
     }
   });
   const [pollExpanded, setPollExpanded] = useState<boolean>(() => pollVote !== null);
+  const [proUpsellShown, setProUpsellShown] = useState<boolean>(() => {
+    try { return localStorage.getItem("teklrn-pro-upsell") === "1"; } catch { return false; }
+  });
+  const showProUpsell = !isPro && aiUsesToday >= 2 && !proUpsellShown;
   const [pollDismissed, setPollDismissed] = useState<boolean>(() => {
     try { return localStorage.getItem(`teklrn-poll-dismissed-${pv.id}`) === "1"; } catch { return false; }
   });
@@ -353,9 +357,7 @@ export default function RealPost({
                 <div className="mt-2 flex items-center justify-between text-[10px] text-gray-500">
                   <span>{pollCounts.reduce((a, b) => a + b, 0)} votes</span>
                   {!isPro && (
-                    <button onClick={() => setShowInsights(true)} className="text-amber-400 hover:text-amber-300 font-bold">
-                      See what Pro analysts voted 🔒
-                    </button>
+                    <span className="flex items-center gap-1 text-[10px] text-gray-600">🔒 Pro</span>
                   )}
                 </div>
               )}
@@ -369,25 +371,18 @@ export default function RealPost({
                  </button>
               )
             )}
-            {!isPro && aiUsesToday >= 2 && (
-            <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
-              <div className="flex items-start gap-3">
-                <div className="flex-shrink-0 text-2xl">💎</div>
-                <div>
-                  <div className="text-xs font-bold text-white mb-1">Teklrn AI Pro</div>
-                  <div className="text-xs text-gray-400 mb-2">
-                    You&apos;ve used your 2 free AI actions today. Upgrade to Pro for unlimited Summarize &amp; Draft Reply.
-                  </div>
-                  <button
-                    onClick={openCheckout}
-                    className="w-full rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black text-xs font-bold py-1.5 hover:opacity-90 transition-opacity"
-                  >
-                    Upgrade to Pro — $10/mo
-                  </button>
-                </div>
+            {showProUpsell && (
+              <div className="mt-2 flex items-center justify-between rounded-full border border-amber-500/30 bg-amber-500/5 px-3 py-1.5">
+                <span className="text-[10px] text-amber-400 font-bold flex items-center gap-1">💎 Pro</span>
+                <span className="text-[10px] text-gray-400">Unlock unlimited AI summaries & drafts</span>
+                <button
+                  onClick={() => { setProUpsellShown(true); try { localStorage.setItem("teklrn-pro-upsell", "1"); } catch {}; openCheckout(); }}
+                  className="ml-auto text-[10px] underline underline-offset-2 text-amber-400 hover:text-amber-300 px-1"
+                >
+                  Upgrade →
+                </button>
               </div>
-            </div>
-          )}
+            )}
           {!isPro && aiUsesToday < 2 && (
             <div className="mt-2 flex gap-2">
               <button
@@ -646,39 +641,10 @@ export default function RealPost({
                   </div>
                 </>
               ) : (
-                <div className="relative">
-                  <div className="blur-sm select-none pointer-events-none">
-                    <div className="flex justify-between text-sm text-gray-500">
-                      <span>Audience Demographics</span>
-                      <span className="text-white font-medium">██████ Locked</span>
-                    </div>
-                    <div className="flex justify-between text-sm text-gray-500 mt-2">
-                      <span>Link CTR</span>
-                      <span className="text-white font-medium">██% Locked</span>
-                    </div>
-                    <div className="flex justify-between text-sm text-gray-500 mt-2">
-                      <span>Virality Score</span>
-                      <span className="text-white font-medium">█.█ /10 Locked</span>
-                    </div>
-                  </div>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-900/70 backdrop-blur-sm rounded-xl">
-                    <div className="text-3xl mb-2">🔒</div>
-                    <p className="text-sm font-semibold text-white text-center px-4 mb-2">
-                      Unlock Full Post Analytics
-                    </p>
-                    <p className="text-xs text-gray-400 text-center px-4 mb-4">
-                      Upgrade to Teklrn Social Pro — $10/mo
-                    </p>
-                    <div className="flex items-center justify-center gap-2 mb-4">
-                      <span className="text-xs text-gray-400">Annual — $96/yr (Save 20%)</span>
-                    </div>
-                    <button
-                      onClick={openCheckout}
-                      className="w-full rounded-full bg-gradient-to-r from-amber-400 via-cyan-500 to-amber-400 text-black font-bold text-sm py-2.5 hover:opacity-90 transition-opacity shadow-[0_0_20px_rgba(251,191,36,0.4)]"
-                    >
-                      Unlock Pro Analytics
-                    </button>
-                  </div>
+                <div className="mt-2 rounded-xl border border-white/10 bg-white/5 p-3 flex items-center gap-2">
+                  <span className="text-[10px] text-amber-400 font-bold">🔒 Pro</span>
+                  <span className="text-[10px] text-gray-400">Full post analytics — upgrade for deeper insights</span>
+                  <span className="ml-auto text-[10px] underline underline-offset-2 text-amber-400 hover:text-amber-300 px-1">Upgrade →</span>
                 </div>
               )}
             </div>
