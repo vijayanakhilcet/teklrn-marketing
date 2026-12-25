@@ -1,12 +1,15 @@
-import os, logging, subprocess
-from typing import Dict, Any
+import os, logging, subprocess, shutil
+try:
+    import imageio_ffmpeg
+    FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+except Exception:
+    FFMPEG = shutil.which("ffmpeg") or "ffmpeg"
 
 log = logging.getLogger("renderer")
 
-def render(script_data: Dict[str, Any], audio_path: str, out_path: str) -> str:
-    # Minimal ffmpeg render: 1080x1920, dark bg, captions burned
+def render(script_data, audio_path, out_path):
     cmd = [
-        "ffmpeg", "-y",
+        FFMPEG, "-y",
         "-f", "lavfi", "-i", "color=c=0x0B0F19:s=1080x1920:r=30",
         "-i", audio_path,
         "-shortest",
