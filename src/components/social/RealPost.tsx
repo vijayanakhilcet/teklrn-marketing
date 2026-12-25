@@ -284,8 +284,8 @@ export default function RealPost({
             {me?.id !== pv.author?.id && (
               <button
                 onClick={onFollow}
-                className={`ml-auto text-xs font-semibold rounded-full px-2.5 py-0.5 border transition-colors ${
-                  following ? "border-white/20 text-gray-400" : "border-brand-blue text-brand-blue hover:bg-brand-blue/10"
+                className={`ml-auto text-xs font-bold rounded-full border px-2.5 py-0.5 transition-all duration-100 active:scale-95 ${
+                  following ? "border-white/20 text-gray-400 hover:bg-white/5" : "bg-brand-blue text-white border-brand-blue shadow-[0_0_12px_rgba(59,130,246,0.5)] hover:bg-brand-blueDark"
                 }`}
               >
                 {following ? "Following" : "Follow"}
@@ -440,7 +440,7 @@ export default function RealPost({
             <div className="flex items-center gap-1">
               <button
                 onClick={() => { toggleComments(); onToggleComments?.(); }}
-                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors ${pv.commentCount > 0 ? "bg-brand-blue/10 text-brand-blue" : "hover:bg-white/5 hover:text-white"}`}
+                className={`flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-white/70 font-semibold hover:bg-white/10 hover:text-white active:scale-95 transition-all duration-100 ${pv.commentCount > 0 ? "border-brand-blue/40 text-brand-blue shadow-[0_0_10px_rgba(59,130,246,0.3)]" : ""}`}
               >
                 <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M21 15a4 4 0 01-4 4H7l-4 3V7a4 4 0 014-4h10a4 4 0 014 4v8z" /></svg>
                 <span className="text-[10px] font-semibold">{pv.commentCount}</span>
@@ -448,32 +448,32 @@ export default function RealPost({
               <button
                 onClick={onLike}
                 aria-label={pv.liked ? "Unlike" : "Like"}
-                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-all active:scale-125 ${pv.liked ? "bg-amber-500 text-white xp-glow" : "hover:bg-white/5 hover:text-white"}`}
+                className={`flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-white/70 font-semibold hover:bg-white/10 hover:text-white active:scale-95 transition-all duration-100 ${pv.liked ? "bg-brand-blue text-white border-brand-blue shadow-[0_0_14px_rgba(59,130,246,0.6)] scale-105" : ""}`}
               >
-                <svg className={`h-4 w-4 transition-transform ${pv.liked ? "scale-110" : ""}`} viewBox="0 0 24 24" fill={pv.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z" /></svg>
-                <span className="text-[10px] font-semibold">{pv.likeCount}</span>
+                <svg className={`h-4 w-4 transition-transform duration-200 ${pv.liked ? "scale-110" : ""}`} viewBox="0 0 24 24" fill={pv.liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.6l-1-1a5.5 5.5 0 00-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 000-7.8z" /></svg>
+                <span className="text-[10px] font-bold">{pv.likeCount}</span>
               </button>
               <button
                 onClick={onBookmark}
                 aria-label={bookmarked ? "Remove bookmark" : "Bookmark"}
-                className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-all active:scale-110 ${bookmarked ? "bg-brand-blue/10 text-brand-blue" : "hover:bg-white/5 hover:text-white"}`}
+                className={`flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-white/70 font-semibold hover:bg-white/10 hover:text-white active:scale-95 transition-all duration-100 ${bookmarked ? "bg-brand-blue text-white border-brand-blue shadow-[0_0_12px_rgba(59,130,246,0.5)] scale-105" : ""}`}
               >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill={bookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill={bookmarked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" /></svg>
               </button>
-              <button onClick={onShare} aria-label="Share" className="rounded-full px-2.5 py-1 hover:bg-white/5 transition-colors">
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-0.482-0.114-0.938-0.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.368-2.684m0 0a3 3 0 11-5.368 2.684zm0 9.316a3 3 0 105.368 2.684z" /></svg>
+              <button onClick={onShare} aria-label="Share" className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-white/70 font-semibold hover:bg-white/10 hover:text-white active:scale-95 transition-all duration-100">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-0.482-0.114-0.938-0.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.368-2.684m0 0a3 3 0 11-5.368 2.684zm0 9.316a3 3 0 105.368 2.684z" /></svg>
               </button>
             </div>
             <div className="flex items-center gap-1">
-              <button onClick={openTip} aria-label="Tip creator" className="rounded-full px-2.5 py-1 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300 border border-amber-500/30 transition-colors">
+              <button onClick={openTip} aria-label="Tip creator" className="rounded-full border border-amber-500/30 bg-amber-500/5 px-3 py-1.5 text-amber-400 font-semibold hover:bg-amber-500/15 hover:text-amber-300 active:scale-95 transition-all duration-100">
                 <span className="text-[10px] font-bold">💸 Tip</span>
               </button>
-               <button
-                 onClick={() => { setMoreDrawerOpen(true); }}
-                 className="rounded-full p-1 hover:bg-white/5 transition-colors"
-               >
-                 <span className="text-[10px] leading-none">•••</span>
-               </button>
+                 <button
+                  onClick={() => { setMoreDrawerOpen(true); }}
+                  className="rounded-full p-1.5 border border-white/10 bg-white/5 hover:bg-white/10 active:scale-95 transition-all duration-100"
+                >
+                  <span className="text-[10px] leading-none">•••</span>
+                </button>
             </div>
           </div>
           {/* Cycle 38: emoji reactions — small secondary row */}
@@ -484,7 +484,7 @@ export default function RealPost({
                 onClick={() => {
                   setPostReactions((prev) => ({ ...prev, [emoji]: (prev[emoji] ?? 0) + 1 }));
                 }}
-                className={`rounded-full px-2 py-0.5 transition-colors text-[10px] ${postReactions[emoji] ? "bg-brand-blue/20 text-brand-blue" : "bg-white/5 hover:bg-white/10"}`}
+                className={`rounded-full px-2.5 py-1 border border-white/10 bg-white/5 px-2.5 py-1 transition-all text-[10px] ${postReactions[emoji] ? "bg-brand-blue text-white border-brand-blue shadow-[0_0_10px_rgba(59,130,246,0.4)] scale-105" : "hover:bg-white/10 active:scale-95"}`}
               >
                 {emoji} <span className="text-[10px] text-gray-500 ml-0.5">{postReactions[emoji]}</span>
               </button>
@@ -566,13 +566,13 @@ export default function RealPost({
                   placeholder="Post your reply"
                   className="flex-1 rounded-full bg-white/5 border border-white/15 text-white text-sm px-4 py-1.5 focus:border-brand-blue focus:outline-none"
                 />
-                <button type="submit" disabled={!draft.trim()} className="rounded-full bg-brand-blue text-white text-sm font-semibold px-4 py-1.5 hover:bg-brand-blueDark transition-colors disabled:opacity-40">
+                <button type="submit" disabled={!draft.trim()} className="rounded-full bg-gradient-to-r from-brand-blue via-pro-violet to-brand-blue text-white text-sm font-bold px-4 py-1.5 hover:bg-brand-blueDark active:scale-95 transition-all duration-100 shadow-[0_0_16px_rgba(59,130,246,0.5)] disabled:opacity-40 disabled:shadow-none">
                   Reply
                 </button>
                 {!isPro && (
                   <button
                     type="button"
-                    className="ml-1 rounded-full border border-white/15 bg-white/5 px-2 py-1.5 text-[10px] text-amber-400 font-bold hover:border-amber-500 transition-colors"
+                    className="ml-1 rounded-full border border-white/15 bg-white/5 px-2 py-1.5 text-[10px] text-amber-400 font-bold hover:border-amber-500 active:scale-95 transition-all duration-100"
                     title="Highlight your reply ($2 or free with Pro)"
                   >
                     ✨ Highlight
@@ -722,7 +722,7 @@ export default function RealPost({
               <div className="text-[10px] text-gray-500 mb-2">Posts 24 · Follows 89</div>
               <button
                 onClick={(e) => { e.stopPropagation(); onFollow(); }}
-                className="w-full rounded-full border border-brand-blue/40 bg-brand-blue/10 px-2 py-1 text-xs text-brand-blue font-semibold hover:bg-brand-blue/20 transition-colors"
+                className="w-full rounded-full border border-brand-blue/40 bg-brand-blue text-white px-2 py-1 text-xs font-bold hover:bg-brand-blueDark active:scale-95 transition-all duration-100 shadow-[0_0_12px_rgba(59,130,246,0.5)]"
               >
                 Follow · +10 XP
               </button>
@@ -762,13 +762,13 @@ export default function RealPost({
                     canvas.toBlob((b) => { if (b) { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "teklrn-share-card.png"; a.click(); } }, "image/png");
                   } catch { /* noop */ }
                 }}
-                className="flex-1 rounded-full bg-brand-blue text-white text-sm font-bold py-2 hover:bg-brand-blueDark transition-colors"
+                className="flex-1 rounded-full bg-gradient-to-r from-brand-blue via-pro-violet to-brand-blue text-white text-sm font-bold py-2 active:scale-95 transition-all duration-100 shadow-[0_0_16px_rgba(59,130,246,0.5)]"
               >
                 ⬇ Download
               </button>
               <button
                 onClick={() => { setShareCardOpen(false); router.push(`/social/post/${pv.id}`); }}
-                className="flex-1 rounded-full bg-white/10 text-white text-sm font-bold py-2 hover:bg-white/20 transition-colors"
+                className="flex-1 rounded-full border border-white/10 bg-white/5 text-white text-sm font-bold py-2 hover:bg-white/10 active:scale-95 transition-all duration-100"
               >
                 Share Link
               </button>
@@ -787,7 +787,7 @@ export default function RealPost({
             <div className="space-y-2">
               <button
                 onClick={() => { setMoreDrawerOpen(false); onRepost?.(); }}
-                className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-left hover:bg-white/5 transition-colors"
+                className="flex items-center gap-2 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left text-white/90 font-medium hover:bg-white/10 hover:text-white active:scale-97 transition-all duration-100"
               >
                 <span className="text-lg">🔄</span>
                 <span className="flex-1">Repost</span>
@@ -795,7 +795,7 @@ export default function RealPost({
               </button>
               <button
                 onClick={() => { setMoreDrawerOpen(false); setShowInsights(true); }}
-                className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-left hover:bg-white/5 transition-colors"
+                className="flex items-center gap-2 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left text-white/90 font-medium hover:bg-white/10 hover:text-white active:scale-97 transition-all duration-100"
               >
                 <span className="text-lg">📊</span>
                 <span className="flex-1">Post Insights</span>
@@ -803,7 +803,7 @@ export default function RealPost({
               </button>
               <button
                 onClick={() => { setMoreDrawerOpen(false); setShareCardOpen(true); }}
-                className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-left hover:bg-white/5 transition-colors"
+                className="flex items-center gap-2 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left text-white/90 font-medium hover:bg-white/10 hover:text-white active:scale-97 transition-all duration-100"
               >
                 <span className="text-lg">📸</span>
                 <span className="flex-1">Share Image Card</span>
@@ -811,7 +811,7 @@ export default function RealPost({
               {onShareEarn && (
                 <button
                   onClick={() => { setMoreDrawerOpen(false); onShareEarn?.(); }}
-                  className="flex items-center gap-2 w-full rounded-xl px-3 py-2 text-left hover:bg-white/5 transition-colors"
+                  className="flex items-center gap-2 w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left text-white/90 font-medium hover:bg-white/10 hover:text-white active:scale-97 transition-all duration-100"
                 >
                   <span className="text-lg">🔗</span>
                   <span className="flex-1">Share &amp; Earn +50 XP</span>
