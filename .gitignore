@@ -43,3 +43,6 @@ next-env.d.ts
 # expo mobile app (mobile/node_modules etc. covered by mobile/.gitignore)
 /mobile/node_modules/
 /mobile/.expo/
+
+__pycache__/
+*.pyc
